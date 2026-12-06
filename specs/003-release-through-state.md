@@ -81,8 +81,10 @@ Both workflows end their writes in a `publish` job, and it is the only job that 
    - for a beta, posts one row per native platform with `tags: ["latest"]`;
    - for a promote, assigns `stable` to the target's row on each native platform.
 
-Both writes are idempotent, so re-running `publish` for the same version is harmless. If
-either fails, the job fails, and GitHub's "Re-run failed jobs" retries `publish` alone for the
+Before writing, `publish` reads State. A beta's `publish` fails if `latest` points at a
+newer version on any native platform. A promote's `publish` fails if `stable` no longer
+points where `resolve` found it. Re-running is harmless only while nothing newer has
+shipped. If either fails, the job fails, and GitHub's "Re-run failed jobs" retries `publish` alone for the
 same version, using the outputs of the jobs that passed.
 
 The six rows are:
