@@ -1,54 +1,62 @@
-name: Promote to Stable
+---
+name: Promote
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: "Version to promote (default: the current beta)"
+        required: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
-  promote:
+  resolve:
     runs-on: ubuntu-latest
-    environment: production
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      stable: ${{ steps.plan.outputs.stable }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
+      - name: Plan the promote
+        id: plan
+        uses: sdkman/.github/actions/cli-publish@v1
         with:
-          fetch-depth: 0
-          ref: master
+          command: plan-promote
+          candidate: sdkrs
+          version: ${{ inputs.version }}
 
-      - name: Get Latest Beta Version
-        id: get_version
-        run: |
-          latest_tag=$(git describe --tags --abbrev=0)
-          version=${latest_tag#v}
-          echo "VERSION=${version}" >> $GITHUB_ENV
-          echo "Latest tag version: ${latest_tag}"
-
-      - name: Promote to Stable
+      - name: Require the GitHub release
+        shell: bash
         env:
-          MONGO_URL: ${{ secrets.MONGO_URL }}
-          MONGO_USERNAME: ${{ secrets.MONGO_USERNAME }}
-          MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
-          RELEASE_VERSION: ${{ env.VERSION }}
-        run: bin/release-binary.sh "$MONGO_URL" "$MONGO_USERNAME" "$MONGO_PASSWORD" "$RELEASE_VERSION" "stable"
+          TARGET: ${{ steps.plan.outputs.target }}
+        run: gh release view "v${TARGET}"
+  publish:
+    needs: [ resolve ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
 
-      - name: Announce Release
-        uses: jreleaser/release-action@v2
+      - name: Promote in Mongo and State
+        uses: sdkman/.github/actions/cli-publish@v1
         with:
-          version: latest
-          arguments: announce
-        env:
-          JRELEASER_PROJECT_VERSION: ${{ env.VERSION }}
-          JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          JRELEASER_MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-          JRELEASER_BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
-          JRELEASER_BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
-
-      - name: JReleaser output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          retention-days: 1
-          name: jreleaser-announce
-          path: |
-            out/jreleaser/trace.log
-            out/jreleaser/output.properties
-
+          command: promote
+          candidate: sdkrs
+          version: ${{ needs.resolve.outputs.target }}
+          expected-stable: ${{ needs.resolve.outputs.stable }}
+          password: ${{ secrets.SDKRS_PASSWORD }}
+          mongo-url: ${{ secrets.MONGO_URL }}
+          mongo-username: ${{ secrets.MONGO_USERNAME }}
+          mongo-password: ${{ secrets.MONGO_PASSWORD }}
