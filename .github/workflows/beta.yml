@@ -1,4 +1,4 @@
-name: Release Beta
+name: Beta
 
 on:
   workflow_dispatch:
@@ -13,12 +13,20 @@ on:
           - "major"
         default: "patch"
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  prerelease:
+  version:
     runs-on: ubuntu-latest
     outputs:
       VERSION: ${{ steps.vars.outputs.VERSION }}
     steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -52,7 +60,7 @@ jobs:
           echo "Setting VERSION to $version"
           echo "VERSION=$version" >> $GITHUB_OUTPUT
   build:
-    needs: [ prerelease ]
+    needs: [ version ]
     name: 'Build ${{ matrix.job.target }}'
     strategy:
       fail-fast: true
@@ -66,11 +74,15 @@ jobs:
           - {target: aarch64-unknown-linux-gnu, os: ubuntu-latest, linux: true, jreleaser_platform: linux-aarch_64}
     runs-on: ${{ matrix.job.os }}
     steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: master
+          ref: v${{ needs.version.outputs.VERSION }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -106,14 +118,14 @@ jobs:
           version: latest
           arguments: assemble
         env:
-          JRELEASER_PROJECT_VERSION: ${{ needs.prerelease.outputs.VERSION }}
+          JRELEASER_PROJECT_VERSION: ${{ needs.version.outputs.VERSION }}
           JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JRELEASER_PLATFORM_OVERRIDE: ${{ matrix.job.jreleaser_platform }}
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          retention-days: 1
+          retention-days: 30
           name: artifacts-${{ matrix.job.target }}
           path: |
             out/jreleaser/assemble/sdkman-cli-native/archive/*.zip
@@ -127,14 +139,18 @@ jobs:
             out/jreleaser/trace.log
             out/jreleaser/output.properties
   release:
-    needs: [ prerelease, build ]
+    needs: [ version, build ]
     runs-on: ubuntu-latest
     steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: master
+          ref: v${{ needs.version.outputs.VERSION }}
 
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -145,12 +161,10 @@ jobs:
           version: latest
           arguments: release -PskipArchiveResolver
         env:
-          JRELEASER_PROJECT_VERSION: ${{ needs.prerelease.outputs.VERSION }}
+          JRELEASER_PROJECT_VERSION: ${{ needs.version.outputs.VERSION }}
           JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JRELEASER_SKIP_TAG: true
-          JRELEASER_MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
-          JRELEASER_BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
-          JRELEASER_BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
+          JRELEASER_PRERELEASE_PATTERN: ".*"
 
       - name: JReleaser output
         if: always()
@@ -161,10 +175,28 @@ jobs:
           path: |
             out/jreleaser/trace.log
             out/jreleaser/output.properties
-      - name: Update MongoDB (Beta)
-        env:
-          MONGO_URL: ${{ secrets.MONGO_URL }}
-          MONGO_USERNAME: ${{ secrets.MONGO_USERNAME }}
-          MONGO_PASSWORD: ${{ secrets.MONGO_PASSWORD }}
-          RELEASE_VERSION: ${{ needs.prerelease.outputs.VERSION }}
-        run: bin/release-binary.sh "$MONGO_URL" "$MONGO_USERNAME" "$MONGO_PASSWORD" "$RELEASE_VERSION" "beta"
+  publish:
+    needs: [ version, release ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
+      - name: Publish to Mongo and State
+        uses: sdkman/.github/actions/cli-publish@v1
+        with:
+          command: beta
+          candidate: sdkrs
+          version: ${{ needs.version.outputs.VERSION }}
+          rows: |
+            LINUX_X32=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-i686-unknown-linux-gnu.zip
+            LINUX_ARM64=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-aarch64-unknown-linux-gnu.zip
+            MAC_X64=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-x86_64-apple-darwin.zip
+            MAC_ARM64=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-aarch64-apple-darwin.zip
+            WINDOWS_X64=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-x86_64-pc-windows-msvc.zip
+            LINUX_X64=https://github.com/sdkman/sdkman-cli-native/releases/download/v${{ needs.version.outputs.VERSION }}/sdkman-cli-native-${{ needs.version.outputs.VERSION }}-x86_64-unknown-linux-gnu.zip
+          password: ${{ secrets.SDKRS_PASSWORD }}
+          mongo-url: ${{ secrets.MONGO_URL }}
+          mongo-username: ${{ secrets.MONGO_USERNAME }}
+          mongo-password: ${{ secrets.MONGO_PASSWORD }}
