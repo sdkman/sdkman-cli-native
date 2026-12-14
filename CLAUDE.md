@@ -115,7 +115,7 @@ Release configuration is in `jreleaser.yml` with conventional commits changelog 
 
 Two workflows share the `release` concurrency group:
 - `beta.yml` ("Beta"), started with a `level` of `patch`, `minor` or `major`. It bumps `Cargo.toml`, tags `v<version>`, builds the six targets from that tag and publishes a GitHub prerelease. Nothing is announced. Its `publish` job then calls `sdkman/.github/actions/cli-publish` with `beta`.
-- `promote.yml` ("Promote"), started with an optional `version`, which defaults to the current beta. `resolve` plans the promote, `publish` calls `cli-publish` with `promote`, and `release` turns the prerelease into the latest full release and announces it on Mastodon and Bluesky.
+- `promote.yml` ("Promote"), started with an optional `version`, which defaults to the current beta. `resolve` plans the promote and `publish` calls `cli-publish` with `promote`. `release` acts only for a forward or no-op promote of a prerelease newer than every full release, and only while the target still carries `stable`: it turns the prerelease into the latest full release and announces it on Mastodon and Bluesky. Every other promote, a rollback included, changes no release and announces nothing.
 
 `cli-publish` writes the Mongo field first (`betaNativeCliVersion` or `stableNativeCliVersion`) and then the State rows (`latest` for a beta, `stable` for a promote). A failed `publish` is retried with "Re-run failed jobs", never by running Beta again. The design is in `specs/08-cli-release-through-state.md` of the meta repo.
 
