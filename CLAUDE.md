@@ -106,12 +106,18 @@ Snapshot rules:
 
 ## Release Process
 
-The project uses JReleaser for automated releases across multiple platforms:
+Releases are started by hand from the Actions tab on `master`. Every job fails on any other ref. JReleaser publishes the release for:
 - Linux: x86_64, i686, aarch64
 - macOS: x86_64, aarch64
 - Windows: x86_64
 
-Release configuration is in `jreleaser.yml` with conventional commits changelog generation. After a release, `bin/release-binary.sh` records the new version as the beta or stable native CLI version in the SDKMAN! MongoDB.
+Release configuration is in `jreleaser.yml` with conventional commits changelog generation.
+
+Two workflows share the `release` concurrency group:
+- `beta.yml` ("Beta"), started with a `level` of `patch`, `minor` or `major`. It bumps `Cargo.toml`, tags `v<version>`, builds the six targets from that tag and publishes a GitHub prerelease. Nothing is announced. Its `publish` job then calls `sdkman/.github/actions/cli-publish` with `beta`.
+- `promote.yml` ("Promote"), started with an optional `version`, which defaults to the current beta. `resolve` plans the promote, `publish` calls `cli-publish` with `promote`, and `release` turns the prerelease into the latest full release and announces it on Mastodon and Bluesky.
+
+`cli-publish` writes the Mongo field first (`betaNativeCliVersion` or `stableNativeCliVersion`) and then the State rows (`latest` for a beta, `stable` for a promote). A failed `publish` is retried with "Re-run failed jobs", never by running Beta again. The design is in `specs/08-cli-release-through-state.md` of the meta repo.
 
 ## Documentation
 
