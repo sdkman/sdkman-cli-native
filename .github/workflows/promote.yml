@@ -60,3 +60,72 @@ jobs:
           mongo-url: ${{ secrets.MONGO_URL }}
           mongo-username: ${{ secrets.MONGO_USERNAME }}
           mongo-password: ${{ secrets.MONGO_PASSWORD }}
+
+  release:
+    needs: [ resolve, publish ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require master
+        shell: bash
+        run: test "$GITHUB_REF" = "refs/heads/master" || { echo "::error::Start this workflow from master"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Check the target is still stable
+        id: check
+        uses: sdkman/.github/actions/cli-publish@v1
+        with:
+          command: plan-promote
+          candidate: sdkrs
+          version: ${{ needs.resolve.outputs.target }}
+
+      - name: Decide whether to release
+        id: decide
+        shell: bash
+        env:
+          TARGET: ${{ needs.resolve.outputs.target }}
+          KIND: ${{ steps.check.outputs.kind }}
+        run: |
+          prerelease=$(gh release view "v${TARGET}" --json isPrerelease --jq .isPrerelease)
+          full=$(gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName')
+          newest=$(printf '%s\n' "$full" "v${TARGET}" | sort -V | tail -n 1)
+          go=false
+          if [ "$KIND" = "no-op" ] && [ "$prerelease" = "true" ] && [ "$newest" = "v${TARGET}" ]; then
+            go=true
+          fi
+          echo "kind=${KIND} prerelease=${prerelease} newest=${newest} go=${go}"
+          echo "go=${go}" >> "$GITHUB_OUTPUT"
+
+      - name: Make the beta the latest release
+        if: steps.decide.outputs.go == 'true'
+        shell: bash
+        env:
+          TARGET: ${{ needs.resolve.outputs.target }}
+        run: gh release edit "v${TARGET}" --prerelease=false --latest
+
+      - name: Announce Release
+        if: steps.decide.outputs.go == 'true'
+        uses: jreleaser/release-action@v2
+        with:
+          version: latest
+          arguments: announce
+        env:
+          JRELEASER_PROJECT_VERSION: ${{ needs.resolve.outputs.target }}
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JRELEASER_MASTODON_ACCESS_TOKEN: ${{ secrets.MASTODON_ACCESS_TOKEN }}
+          JRELEASER_BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          JRELEASER_BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
+
+      - name: JReleaser output
+        if: always() && steps.decide.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 1
+          name: jreleaser-announce
+          path: |
+            out/jreleaser/trace.log
+            out/jreleaser/output.properties
