@@ -129,6 +129,8 @@ jobs:
   release:
     needs: [ version, build ]
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.VERSION }}
     steps:
       - name: Require master
         shell: bash
@@ -138,10 +140,27 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: v${{ needs.version.outputs.VERSION }}
+          ref: ${{ github.sha }}
+
+      - name: Set Git Config
+        shell: bash
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
 
       - name: Download artifacts
         uses: actions/download-artifact@v4
+
+      - name: Tag the commit
+        shell: bash
+        run: |
+          if git show-ref --verify --quiet "refs/tags/v${VERSION}"; then
+            tagged=$(git rev-list -n 1 "refs/tags/v${VERSION}")
+            test "$tagged" = "$GITHUB_SHA" || { echo "::error::Tag v${VERSION} names ${tagged}, not ${GITHUB_SHA}"; exit 1; }
+          else
+            git tag -a "v${VERSION}" -m "v${VERSION}" "$GITHUB_SHA"
+            git push origin "refs/tags/v${VERSION}"
+          fi
 
       - name: Release
         uses: jreleaser/release-action@v2
@@ -159,7 +178,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           retention-days: 1
-          name: jreleaser-release-${{ matrix.job.target }}
+          name: jreleaser-release
           path: |
             out/jreleaser/trace.log
             out/jreleaser/output.properties
