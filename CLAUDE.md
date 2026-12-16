@@ -54,6 +54,8 @@ cargo test --test current     # Run specific integration test file
 Test layout:
 - `tests/*.rs` - Integration tests, one file per binary, plus `tests/helpers.rs` for `src/lib.rs`
 - `tests/support/` - Custom test harness that creates virtual SDKMAN environments
+- `tests/next_version.rs` - Tests of `bin/next-version.sh`, run in a throwaway git repository
+- `tests/set_version.rs` - Tests of `bin/set-version.sh`
 - `src/lib.rs` - Unit tests for the helpers in a `#[cfg(test)]` module
 - `tests/help.rs` - `insta` snapshot tests for help text formatting, with snapshots in `tests/snapshots/`
 
@@ -114,7 +116,7 @@ Releases are started by hand from the Actions tab on `master`. Every job fails o
 Release configuration is in `jreleaser.yml` with conventional commits changelog generation.
 
 Two workflows share the `release` concurrency group:
-- `beta.yml` ("Beta"), started with a `level` of `patch`, `minor` or `major`. It bumps `Cargo.toml`, tags `v<version>`, builds the six targets from that tag and publishes a GitHub prerelease. Nothing is announced. Its `publish` job then calls `sdkman/.github/actions/cli-publish` with `beta`.
+- `beta.yml` ("Beta"), started with a `level` of `patch`, `minor` or `major`. The version is the newest `vX.Y.Z` tag, bumped at that level by `bin/next-version.sh`. Each of the six build legs checks out `GITHUB_SHA` and writes the version into `Cargo.toml` and `Cargo.lock` with `bin/set-version.sh`, uncommitted. Job `release` creates the annotated tag `v<version>` on `GITHUB_SHA` only after all six builds pass, then publishes a GitHub prerelease. Nothing is announced. A release commits nothing to `master`, and `Cargo.toml` on `master` holds the placeholder `0.0.0`: releases take their version from the tag. Its `publish` job then calls `sdkman/.github/actions/cli-publish` with `beta`.
 - `promote.yml` ("Promote"), started with an optional `version`, which defaults to the current beta. `resolve` plans the promote and `publish` calls `cli-publish` with `promote`. `release` acts only for a forward or no-op promote of a prerelease newer than every full release, and only while the target still carries `stable`: it turns the prerelease into the latest full release and announces it on Mastodon and Bluesky. Every other promote, a rollback included, changes no release and announces nothing.
 
 `cli-publish` writes the Mongo field first (`betaNativeCliVersion` or `stableNativeCliVersion`) and then the State rows (`latest` for a beta, `stable` for a promote). A failed `publish` is retried with "Re-run failed jobs", never by running Beta again. The design is in `specs/08-cli-release-through-state.md` of the meta repo.
