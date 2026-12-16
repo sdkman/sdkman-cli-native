@@ -64,7 +64,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: v${{ needs.version.outputs.VERSION }}
+          ref: ${{ github.sha }}
+
+      - name: Set the version
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.VERSION }}
+        run: bash bin/set-version.sh "$VERSION"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
