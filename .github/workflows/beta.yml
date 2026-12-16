@@ -31,34 +31,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: master
-
-      - name: Set Git Config
-        run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@v2
-        with:
-          cache-targets: "false"
-
-      - name: Cargo install cargo-release
-        run: cargo install cargo-release
-
-      - name: Perform Cargo release
-        run: cargo release ${{ github.event.inputs.level }} --execute --no-confirm
 
       - name: Version
         id: vars
         shell: bash
+        env:
+          LEVEL: ${{ github.event.inputs.level }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          version=$(bash bin/next-version.sh "$LEVEL")
           echo "Setting VERSION to $version"
-          echo "VERSION=$version" >> $GITHUB_OUTPUT
+          echo "VERSION=$version" >> "$GITHUB_OUTPUT"
   build:
     needs: [ version ]
     name: 'Build ${{ matrix.job.target }}'
