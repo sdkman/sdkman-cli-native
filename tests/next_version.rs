@@ -145,9 +145,37 @@ fn should_take_the_newest_tag_by_date_and_not_by_version() {
 #[test]
 fn should_take_the_higher_version_when_two_tags_share_a_date() {
     let repo = Repo::new();
-    repo.tag_one_commit(&["v0.8.1", "v0.9.0"], DATE);
+    repo.tag_one_commit(&["v0.8.9", "v0.8.10"], DATE);
+
+    assert_prints(&repo.next_version(&["patch"]), "0.8.11");
+}
+
+#[test]
+fn should_take_the_newest_tag_by_tag_date_and_not_by_commit_date() {
+    let repo = Repo::new();
+    repo.git(
+        &["commit", "-q", "--allow-empty", "-m", "older commit"],
+        DATE,
+    );
+    repo.tag("v0.8.1", "2026-02-01T00:00:00Z");
+    repo.git(
+        &["tag", "-a", "v0.9.0", "-m", "v0.9.0", "HEAD~1"],
+        "2026-03-01T00:00:00Z",
+    );
 
     assert_prints(&repo.next_version(&["patch"]), "0.9.1");
+}
+
+#[test]
+fn should_ignore_tags_that_only_start_like_a_v_prefixed_version() {
+    let repo = Repo::new();
+    repo.tag("v0.8.0", DATE);
+    repo.tag_one_commit(
+        &["v0.9.0-rc1", "v0.9.0.1", "v0.09.0", "contrib-v1.0.0"],
+        "2026-02-01T00:00:00Z",
+    );
+
+    assert_prints(&repo.next_version(&["patch"]), "0.8.1");
 }
 
 #[test]
