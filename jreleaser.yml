@@ -20,6 +20,7 @@ platform:
     windows-x86_64: x86_64-pc-windows-msvc
 release:
   github:
+    branch: master
     overwrite: true
     changelog:
       formatted: ALWAYS
