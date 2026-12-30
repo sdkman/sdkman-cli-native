@@ -181,40 +181,7 @@ fn should_fail_if_candidate_version_is_not_found() -> Result<(), Box<dyn std::er
 #[test]
 #[serial]
 fn should_reject_a_version_that_is_not_a_single_name() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    let absolute_project = holder.path().join("project");
-    let versions = [
-        "../../../project",
-        absolute_project.to_str().unwrap(),
-        ".",
-        "..",
-        "a/",
-        "",
-    ];
-    for version in versions {
-        Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
-            .env("NO_COLOR", "1")
-            .arg("scala")
-            .arg(version)
-            .assert()
-            .failure()
-            .stdout("")
-            .stderr(format!(
-                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
-            ))
-            .code(1);
-    }
+    support::assert_rejects_invalid_versions(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
 
 fn tree(root: &Path) -> Vec<PathBuf> {
@@ -281,27 +248,7 @@ fn should_remove_nothing_for_a_rejected_version() {
 #[test]
 #[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
-        .env("NO_COLOR", "1")
-        .arg("zcala")
-        .arg("../../x")
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
-        .code(1);
+    support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
 
 #[test]
@@ -375,16 +322,7 @@ fn should_uninstall_a_plus_version() {
 #[test]
 #[serial]
 fn should_uninstall_a_local_version() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
+    let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     let local_version = sdkman_dir.join("candidates").join("scala").join("my-jdk");
     symlink::symlink_dir(holder.path().join("project"), &local_version).unwrap();

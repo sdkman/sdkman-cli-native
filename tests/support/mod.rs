@@ -1,3 +1,4 @@
+use std::env;
 use std::fs::{create_dir_all, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -39,6 +40,65 @@ pub fn virtual_env_in_holder(virtual_env: VirtualEnv) -> TempDir {
         "#!/bin/bash\necho Running tool\n".to_string(),
     );
     holder
+}
+
+#[allow(dead_code)]
+pub fn holder_with_scala_default() -> TempDir {
+    virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    })
+}
+
+#[allow(dead_code)]
+pub fn assert_rejects_invalid_versions(binary: &Path) {
+    let holder = holder_with_scala_default();
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    let absolute_project = holder.path().join("project");
+    let versions = [
+        "../../../project",
+        absolute_project.to_str().unwrap(),
+        ".",
+        "..",
+        "a/",
+        "",
+    ];
+    for version in versions {
+        assert_cmd::Command::new(binary)
+            .env("NO_COLOR", "1")
+            .arg("scala")
+            .arg(version)
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(format!(
+                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
+            ))
+            .code(1);
+    }
+}
+
+#[allow(dead_code)]
+pub fn assert_reports_unknown_sdk_first(binary: &Path) {
+    let holder = holder_with_scala_default();
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    assert_cmd::Command::new(binary)
+        .env("NO_COLOR", "1")
+        .arg("zcala")
+        .arg("../../x")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
+        .code(1);
 }
 
 fn populate(sdkman_dir: &Path, virtual_env: VirtualEnv) {

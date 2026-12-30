@@ -162,55 +162,13 @@ fn should_keep_output_plain_when_config_disables_colour() {
 #[test]
 #[serial]
 fn should_reject_a_version_that_is_not_a_single_name() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    let absolute_project = holder.path().join("project");
-    let versions = [
-        "../../../project",
-        absolute_project.to_str().unwrap(),
-        ".",
-        "..",
-        "a/",
-        "",
-    ];
-    for version in versions {
-        Command::new(assert_cmd::cargo::cargo_bin!("home"))
-            .env("NO_COLOR", "1")
-            .arg("scala")
-            .arg(version)
-            .assert()
-            .failure()
-            .stdout("")
-            .stderr(format!(
-                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
-            ))
-            .code(1);
-    }
+    support::assert_rejects_invalid_versions(assert_cmd::cargo::cargo_bin!("home"));
 }
 
 #[test]
 #[serial]
 fn should_style_the_invalid_version_error() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
+    let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
     Command::new(assert_cmd::cargo::cargo_bin!("home"))
@@ -234,27 +192,7 @@ fn should_style_the_invalid_version_error() {
 #[test]
 #[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
-        .env("NO_COLOR", "1")
-        .arg("zcala")
-        .arg("../../x")
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
-        .code(1);
+    support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("home"));
 }
 
 #[test]
@@ -315,16 +253,7 @@ fn should_print_the_home_of_a_plus_version() {
 #[test]
 #[serial]
 fn should_print_the_home_of_a_local_version() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
+    let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     symlink::symlink_dir(
         holder.path().join("project"),
