@@ -1,7 +1,7 @@
 #[cfg(test)]
 use crate::support::TestCandidate;
 use sdkman_cli_native::helpers::{
-    closest_candidate, is_single_name, known_candidates, require_candidate,
+    closest_candidate, is_single_name, is_windows_single_name, known_candidates, require_candidate,
 };
 use serial_test::serial;
 use support::{prepare_sdkman_dir, VirtualEnv};
@@ -85,26 +85,27 @@ fn should_point_to_sdk_list_for_xyz() {
     assert_eq!(closest_candidate(&all_candidates, "xyz"), None);
 }
 
+const INVALID_SINGLE_NAMES: [&str; 10] = [
+    "",
+    ".",
+    "..",
+    "/",
+    "a/",
+    "/a",
+    "a/b",
+    "../x",
+    "../../../project",
+    "/etc",
+];
+
+const VALID_SINGLE_NAMES: [&str; 5] = ["17.0.9-tem", "21.0.1+12-open", "my-jdk", "a.b", "..a"];
+
 #[test]
 fn should_accept_only_single_names() {
-    let invalid = [
-        "",
-        ".",
-        "..",
-        "/",
-        "a/",
-        "/a",
-        "a/b",
-        "../x",
-        "../../../project",
-        "/etc",
-    ];
-    for name in invalid {
+    for name in INVALID_SINGLE_NAMES {
         assert!(!is_single_name(name), "{name:?} must be rejected");
     }
-
-    let valid = ["17.0.9-tem", "21.0.1+12-open", "my-jdk", "a.b", "..a"];
-    for name in valid {
+    for name in VALID_SINGLE_NAMES {
         assert!(is_single_name(name), "{name:?} must be accepted");
     }
 }
@@ -113,5 +114,35 @@ fn should_accept_only_single_names() {
 fn should_accept_backslash_and_colon_in_single_names() {
     for name in ["a\\b", "a:b", "a.."] {
         assert!(is_single_name(name), "{name:?} must be accepted");
+    }
+}
+
+#[test]
+fn should_reject_windows_path_forms() {
+    let invalid = [
+        "a\\b",
+        "..\\x",
+        "C:\\x",
+        "C:x",
+        "\\\\server\\share",
+        "a:b",
+        "x.",
+        "x ",
+        ".. ",
+        "...",
+        "a..",
+    ];
+    for name in invalid {
+        assert!(!is_windows_single_name(name), "{name:?} must be rejected");
+    }
+}
+
+#[test]
+fn should_keep_the_core_rule_on_windows() {
+    for name in INVALID_SINGLE_NAMES {
+        assert!(!is_windows_single_name(name), "{name:?} must be rejected");
+    }
+    for name in VALID_SINGLE_NAMES {
+        assert!(is_windows_single_name(name), "{name:?} must be accepted");
     }
 }
