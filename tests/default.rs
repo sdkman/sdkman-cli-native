@@ -316,3 +316,38 @@ fn should_treat_backslash_and_colon_as_plain_characters() -> Result<(), Box<dyn 
     }
     Ok(())
 }
+
+#[test]
+#[serial]
+fn should_set_a_plus_version_as_default() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "21.0.1+12-open"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
+
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("21.0.1+12-open")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala 21.0.1+12-open as the default version\n")
+        .code(0);
+
+    let file = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current")
+        .join("bin")
+        .join("scala");
+    let content = fs::read_to_string(file).unwrap();
+    assert!(content.contains("Running scala 21.0.1+12-open"));
+}
