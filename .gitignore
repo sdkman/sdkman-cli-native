@@ -116,3 +116,7 @@ PROMPT_plan.md
 PROMPT_build.md
 PROMPT_review.md
 ralph.yaml
+PROMPT_retro.md
+.claude/skills/ralph-config/
+.pi/skills/ralph-config/
+.agents/skills/ralph-config/
