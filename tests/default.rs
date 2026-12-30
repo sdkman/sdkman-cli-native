@@ -165,3 +165,56 @@ fn should_reject_a_version_that_is_not_a_single_name() {
             .code(1);
     }
 }
+
+fn holder_with_scala_default() -> tempfile::TempDir {
+    support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    })
+}
+
+#[test]
+#[serial]
+fn should_keep_the_default_link_for_a_rejected_version() {
+    let holder = holder_with_scala_default();
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    let recorded_target = fs::read_link(&current_link).unwrap();
+
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("../../../project")
+        .assert()
+        .failure()
+        .code(1);
+
+    assert_eq!(fs::read_link(&current_link).unwrap(), recorded_target);
+    assert!(!sdkman_dir.join("tmp").exists());
+}
+
+#[test]
+#[serial]
+fn should_keep_the_default_link_absent_for_a_rejected_version() {
+    let holder = holder_with_scala_default();
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    symlink::remove_symlink_dir(&current_link).unwrap();
+
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("../../../project")
+        .assert()
+        .failure()
+        .code(1);
+
+    assert!(fs::symlink_metadata(&current_link).is_err());
+    assert!(!sdkman_dir.join("tmp").exists());
+}
