@@ -175,3 +175,42 @@ fn should_fail_if_candidate_version_is_not_found() -> Result<(), Box<dyn std::er
         .code(1);
     Ok(())
 }
+
+#[test]
+#[serial]
+fn should_reject_a_version_that_is_not_a_single_name() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    let absolute_project = holder.path().join("project");
+    let versions = [
+        "../../../project",
+        absolute_project.to_str().unwrap(),
+        ".",
+        "..",
+        "a/",
+        "",
+    ];
+    for version in versions {
+        Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+            .env("NO_COLOR", "1")
+            .arg("scala")
+            .arg(version)
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(format!(
+                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
+            ))
+            .code(1);
+    }
+}
