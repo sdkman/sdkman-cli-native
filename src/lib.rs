@@ -139,12 +139,16 @@ pub mod helpers {
                     "{} is not a valid version",
                     ui::sdk_version(candidate, version)
                 ),
-                hints: vec![format!(
-                    "run {} to see installed versions",
-                    ui::cmd(&format!("sdk list {candidate}"))
-                )],
+                hints: vec![installed_versions_hint(candidate)],
             })
         }
+    }
+
+    pub fn installed_versions_hint(candidate: &str) -> String {
+        format!(
+            "run {} to see installed versions",
+            ui::cmd(&format!("sdk list {candidate}"))
+        )
     }
 
     pub fn remove_current_link(current_link_path: &Path) -> Result<(), CliError> {

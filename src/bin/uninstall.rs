@@ -5,8 +5,8 @@ use std::process::ExitCode;
 use sdkman_cli_native::cli;
 use sdkman_cli_native::constants::{CANDIDATES_DIR, CURRENT_DIR};
 use sdkman_cli_native::helpers::{
-    infer_sdkman_dir, known_candidates, os_reason, remove_current_link, require_candidate,
-    require_valid_version, require_version_path,
+    infer_sdkman_dir, installed_versions_hint, known_candidates, os_reason, remove_current_link,
+    require_candidate, require_valid_version, require_version_path,
 };
 use sdkman_cli_native::ui::{self, CliError};
 
@@ -42,10 +42,7 @@ fn run(candidate: &str, version: &str, force: bool) -> Result<(), CliError> {
     let candidate_path = sdkman_dir.join(CANDIDATES_DIR).join(&candidate);
     let version_path =
         require_version_path(sdkman_dir, &candidate, version).map_err(|mut error| {
-            error.hints = vec![format!(
-                "run {} to see installed versions",
-                ui::cmd(&format!("sdk list {candidate}"))
-            )];
+            error.hints = vec![installed_versions_hint(&candidate)];
             error
         })?;
     let current_link_path = candidate_path.join(CURRENT_DIR);
