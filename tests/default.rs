@@ -255,3 +255,29 @@ fn should_replace_a_dangling_default_link() -> Result<(), Box<dyn std::error::Er
 
     Ok(())
 }
+
+#[test]
+#[serial]
+fn should_report_an_unknown_sdk_before_an_invalid_version() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .env("NO_COLOR", "1")
+        .arg("zcala")
+        .arg("../../x")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
+        .code(1);
+}
