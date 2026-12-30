@@ -2,6 +2,8 @@
 use assert_cmd::Command;
 use serial_test::serial;
 use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
 use support::{TestCandidate, VirtualEnv};
 
 mod support;
@@ -212,5 +214,66 @@ fn should_reject_a_version_that_is_not_a_single_name() {
                 "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
             ))
             .code(1);
+    }
+}
+
+fn tree(root: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(&dir).expect("cannot read directory") {
+            let path = entry.expect("cannot read directory entry").path();
+            if fs::symlink_metadata(&path)
+                .expect("cannot read metadata")
+                .is_dir()
+            {
+                pending.push(path.clone());
+            }
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    paths
+}
+
+#[test]
+#[serial]
+fn should_remove_nothing_for_a_rejected_version() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.2",
+        }],
+        config: None,
+    });
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+
+    for version in ["../../../project", "..", "../../.."] {
+        for force in [false, true] {
+            let tree_before = tree(holder.path());
+            let current_before = fs::read_link(&current_link).unwrap();
+
+            let mut command = Command::new(assert_cmd::cargo::cargo_bin!("uninstall"));
+            command.env("NO_COLOR", "1").arg("scala").arg(version);
+            if force {
+                command.arg("--force");
+            }
+            command
+                .assert()
+                .failure()
+                .stdout("")
+                .stderr(format!(
+                    "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
+                ))
+                .code(1);
+
+            assert_eq!(tree(holder.path()), tree_before);
+            assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
+        }
     }
 }
