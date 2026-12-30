@@ -49,7 +49,7 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
         .join(&candidate)
         .join(CURRENT_DIR);
 
-    if current_link_path.exists() {
+    if fs::symlink_metadata(&current_link_path).is_ok() {
         remove_current_link(&current_link_path)?;
     }
 
