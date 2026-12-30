@@ -186,6 +186,8 @@ fn should_keep_the_default_link_for_a_rejected_version() {
     let sdkman_dir = holder.path().join(".sdkman");
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
     let recorded_target = fs::read_link(&current_link).unwrap();
+    let tmp_dir = sdkman_dir.join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
 
     env::set_var("SDKMAN_DIR", &sdkman_dir);
     Command::new(assert_cmd::cargo::cargo_bin!("default"))
@@ -196,7 +198,7 @@ fn should_keep_the_default_link_for_a_rejected_version() {
         .code(1);
 
     assert_eq!(fs::read_link(&current_link).unwrap(), recorded_target);
-    assert!(!sdkman_dir.join("tmp").exists());
+    assert_eq!(fs::read_dir(&tmp_dir).unwrap().count(), 0);
 }
 
 #[test]
@@ -206,6 +208,8 @@ fn should_keep_the_default_link_absent_for_a_rejected_version() {
     let sdkman_dir = holder.path().join(".sdkman");
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
     symlink::remove_symlink_dir(&current_link).unwrap();
+    let tmp_dir = sdkman_dir.join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
 
     env::set_var("SDKMAN_DIR", &sdkman_dir);
     Command::new(assert_cmd::cargo::cargo_bin!("default"))
@@ -216,7 +220,7 @@ fn should_keep_the_default_link_absent_for_a_rejected_version() {
         .code(1);
 
     assert!(fs::symlink_metadata(&current_link).is_err());
-    assert!(!sdkman_dir.join("tmp").exists());
+    assert_eq!(fs::read_dir(&tmp_dir).unwrap().count(), 0);
 }
 
 #[test]
