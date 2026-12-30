@@ -371,3 +371,39 @@ fn should_uninstall_a_plus_version() {
         .exists();
     assert!(!exists);
 }
+
+#[test]
+#[serial]
+fn should_uninstall_a_local_version() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    let sdkman_dir = holder.path().join(".sdkman");
+    let local_version = sdkman_dir.join("candidates").join("scala").join("my-jdk");
+    symlink::symlink_dir(holder.path().join("project"), &local_version).unwrap();
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+
+    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+        .arg("scala")
+        .arg("my-jdk")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Uninstalled scala my-jdk\n")
+        .code(0);
+
+    assert!(fs::symlink_metadata(&local_version).is_err());
+    assert!(holder
+        .path()
+        .join("project")
+        .join("bin")
+        .join("tool")
+        .exists());
+}

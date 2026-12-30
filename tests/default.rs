@@ -351,3 +351,28 @@ fn should_set_a_plus_version_as_default() {
     let content = fs::read_to_string(file).unwrap();
     assert!(content.contains("Running scala 21.0.1+12-open"));
 }
+
+#[test]
+#[serial]
+fn should_set_a_local_version_as_default() {
+    let holder = holder_with_scala_default();
+    let sdkman_dir = holder.path().join(".sdkman");
+    let candidate_dir = sdkman_dir.join("candidates").join("scala");
+    symlink::symlink_dir(holder.path().join("project"), candidate_dir.join("my-jdk")).unwrap();
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("my-jdk")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala my-jdk as the default version\n")
+        .code(0);
+
+    assert!(candidate_dir
+        .join("current")
+        .join("bin")
+        .join("tool")
+        .exists());
+}
