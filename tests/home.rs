@@ -311,3 +311,39 @@ fn should_print_the_home_of_a_plus_version() {
         .stderr("")
         .code(0);
 }
+
+#[test]
+#[serial]
+fn should_print_the_home_of_a_local_version() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    let sdkman_dir = holder.path().join(".sdkman");
+    symlink::symlink_dir(
+        holder.path().join("project"),
+        sdkman_dir.join("candidates").join("scala").join("my-jdk"),
+    )
+    .unwrap();
+    let dir_string = sdkman_dir.to_str().unwrap();
+    env::set_var("SDKMAN_DIR", dir_string);
+
+    let expected_output = format!(
+        "{}/candidates/scala/my-jdk\n",
+        dir_string.replace('\\', "/")
+    );
+    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+        .arg("scala")
+        .arg("my-jdk")
+        .assert()
+        .success()
+        .stdout(expected_output)
+        .stderr("")
+        .code(0);
+}
