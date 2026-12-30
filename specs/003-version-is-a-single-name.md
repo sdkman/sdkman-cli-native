@@ -17,7 +17,7 @@ This is the native half of the advisory GHSA-q78g-4225-w34f. The core (`sdkman-c
 This spec makes the three native commands accept only a version that is a single name, using the same rule as the core.
 
 **Key Properties:**
-- A version is a single name: not empty, no `/`, and not `.` or `..`. On Windows it also contains no `\` or `:`.
+- A version is a single name: not empty, no `/`, and not `.` or `..`. On Windows it also contains no `\` or `:`, and does not end in `.` or a space.
 - A rejected version gets one error and one hint, and exits `1`. Nothing on disk changes.
 - Every version that works today and is a single name keeps working: plain, `+` and local versions.
 - The SDK is still checked first.
@@ -40,9 +40,10 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
 
 **Out of scope for this spec:**
 - **The core.** Its fix, the release and the advisory text are handled in `sdkman-cli`.
+- **Release order.** This fix ships under its own advisory on `sdkman-cli-native`. Nothing about it is public before that advisory is published: no push to `origin` and no public pull request. It is released on the same day as `sdkman-cli` 5.24.2, so both go live together.
 - **The SDK argument.** It already accepts only names from `var/candidates`. Its behaviour does not change.
 - **The version `current`.** It is a single name, so it passes the rule. Today `sdk default java current` points `current` at itself, which leaves java with a broken default, and still prints `✓`. `sdk uninstall java current` removes the default version and prints `✓ Uninstalled java current`. `sdk home java current` prints the path of the `current` link. A later spec handles these.
-- **Repairing earlier damage.** No command looks for a `current` link that already points outside its SDK's folder. Users find and fix those by following the advisory. `sdk default` with a valid version already replaces such a link.
+- **Repairing earlier damage.** No command looks for a `current` link that already points outside its SDK's folder. Users find and fix those by following the advisory. `sdk default` with a valid version replaces such a link, also when its target is gone (R9).
 - **Other commands.** `sdk current` and `sdk version` take no version.
 - **Help text.** No help page changes.
 
@@ -80,6 +81,7 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
   - `uninstall` removes nothing, with or without `--force`, and leaves `current` as it was.
   - No command writes to `tmp`.
 - **R8. Same across commands.** `home`, `default` and `uninstall` reject the same versions, with the same message and hint, and exit `1`.
+- **R9. Dangling default.** Before it creates the new link, `default` removes an existing `current` entry whenever `symlink_metadata` finds one, not only when its target exists.
 
 ## Rules
 
@@ -103,25 +105,27 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
 
 For a realistic attack, the virtual SDKMAN! directory sits next to a "project" directory that contains a `bin` folder, so a traversal version names an existing directory. A rejection must come from the rule, not from the directory being missing.
 
-- **R1, rule cases**, in `tests/helpers.rs`. Invalid: `""`, `.`, `..`, `/`, `a/`, `/a`, `a/b`, `../x`, `../../../project`, `/etc`. Valid: `17.0.9-tem`, `21.0.1+12-open`, `my-jdk`, `a.b`, `..a`, `a..`.
-- **R2, Windows only** (`#[cfg(windows)]`): `a\b`, `..\x`, `C:\x`, `C:x`, `\\server\share`, `a:b`, `x.`, `x `, `.. `, `...` are invalid.
-- **R3, Linux and macOS only** (`#[cfg(not(windows))]`): `a\b` and `a:b` are valid by the rule. They give "is not installed" when no such directory exists.
+- **R1, rule cases**, in `tests/helpers.rs`. Invalid: `""`, `.`, `..`, `/`, `a/`, `/a`, `a/b`, `../x`, `../../../project`, `/etc`. Valid: `17.0.9-tem`, `21.0.1+12-open`, `my-jdk`, `a.b`, `..a`.
+- **R2, on every platform:** the Windows rule is tested in every `cargo test`, not only in Windows builds. Its cases are invalid for Windows: `a\b`, `..\x`, `C:\x`, `C:x`, `\\server\share`, `a:b`, `x.`, `x `, `.. `, `...`, `a..`.
+- **R3, on every platform:** for Linux and macOS, `a\b`, `a:b` and `a..` are valid by the rule. On Linux and macOS they give "is not installed" when no such directory exists.
 - **R5 and R8**, for each of `home`, `default` and `uninstall`: `../../../project`, the absolute path of the project directory, `.`, `..`, `a/` and `""`. Each asserts the exact stderr, empty stdout and exit code `1`.
 - **R6**, for each command: an unknown SDK with an invalid version gives the unknown-SDK error only. A known SDK with a valid name that is not installed still gives the existing "is not installed" error and hint.
 - **R7:**
   - `default` with a traversal version, once with an existing `current` and once with none: afterwards `current` has the same target, or is still absent.
   - `uninstall` and `uninstall --force` with a traversal version to the project directory: the project directory and every installed version still exist, and `current` is unchanged.
+- **R9:** with a `current` link whose target was deleted, `default` with a valid version succeeds with today's output and leaves `tmp` empty.
 - **R4, regressions**, for each command: a `+` version and a local version (a symlink inside `candidates/<sdk>/` to a directory outside it) still succeed with today's output. The existing tests for plain versions stay unchanged.
 
 ## Suggested Slice Breakdown
 
 Each slice is one or more Conventional Commits. Each commit holds one test path and its implementation, and passes the verification gate in `CLAUDE.md`.
 
-1. **`feat(helpers): add the single-name rule for versions`** (R1, R2, R3). The rule and its unit tests, not yet used by any command.
-2. **`fix(home): reject versions that are not a single name`** (R5, R6, R8 for `home`).
-3. **`fix(default): reject versions that are not a single name`** (R5 to R8 for `default`).
-4. **`fix(uninstall): reject versions that are not a single name`** (R5 to R8 for `uninstall`).
-5. **`test: cover plus and local versions in home, default and uninstall`** (R4).
+1. **`ci: run clippy in the pull request workflow`**. Add `clippy` to `components` and add a step `cargo clippy --all-targets -- -D warnings`.
+2. **`feat(helpers): add the single-name rule for versions`** (R1, R2, R3). The rule and its unit tests, not yet used by any command.
+3. **`fix(home): reject versions that are not a single name`** (R5, R6, R8 for `home`).
+4. **`fix(default): reject versions that are not a single name`** (R5 to R8 for `default`).
+5. **`fix(uninstall): reject versions that are not a single name`** (R5 to R8 for `uninstall`).
+6. **`test: cover plus and local versions in home, default and uninstall`** (R4).
 
 ## Verification
 
