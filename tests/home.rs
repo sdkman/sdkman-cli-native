@@ -281,3 +281,33 @@ fn should_treat_backslash_and_colon_as_plain_characters() {
             .code(1);
     }
 }
+
+#[test]
+#[serial]
+fn should_print_the_home_of_a_plus_version() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "21.0.1+12-open"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    let dir_string = sdkman_dir.path().to_str().unwrap();
+    env::set_var("SDKMAN_DIR", dir_string);
+
+    let expected_output = format!(
+        "{}/candidates/scala/21.0.1+12-open\n",
+        dir_string.replace('\\', "/")
+    );
+    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+        .arg("scala")
+        .arg("21.0.1+12-open")
+        .assert()
+        .success()
+        .stdout(expected_output)
+        .stderr("")
+        .code(0);
+}
