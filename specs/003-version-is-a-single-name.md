@@ -81,7 +81,7 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
   - `uninstall` removes nothing, with or without `--force`, and leaves `current` as it was.
   - No command writes to `tmp`.
 - **R8. Same across commands.** `home`, `default` and `uninstall` reject the same versions, with the same message and hint, and exit `1`.
-- **R9. Dangling default.** Before it creates the new link, `default` removes an existing `current` entry whenever `symlink_metadata` finds one, not only when its target exists.
+- **R9. Dangling default.** When `candidates/<sdk>/current` is a link whose target is gone, `default` with a valid version replaces it like any other default version: it prints today's success line, `current` points to the new version, and nothing is left in `tmp`.
 
 ## Rules
 
@@ -113,6 +113,7 @@ For a realistic attack, the virtual SDKMAN! directory sits next to a "project" d
 - **R7:**
   - `default` with a traversal version, once with an existing `current` and once with none: afterwards `current` has the same target, or is still absent.
   - `uninstall` and `uninstall --force` with a traversal version to the project directory: the project directory and every installed version still exist, and `current` is unchanged.
+  - `uninstall` and `uninstall --force` with `..` and with `../../..`: the `candidates` directory, the SDKMAN! directory and the directory that holds it still exist with all their contents.
 - **R9:** with a `current` link whose target was deleted, `default` with a valid version succeeds with today's output and leaves `tmp` empty.
 - **R4, regressions**, for each command: a `+` version and a local version (a symlink inside `candidates/<sdk>/` to a directory outside it) still succeed with today's output. The existing tests for plain versions stay unchanged.
 
@@ -124,8 +125,9 @@ Each slice is one or more Conventional Commits. Each commit holds one test path 
 2. **`feat(helpers): add the single-name rule for versions`** (R1, R2, R3). The rule and its unit tests, not yet used by any command.
 3. **`fix(home): reject versions that are not a single name`** (R5, R6, R8 for `home`).
 4. **`fix(default): reject versions that are not a single name`** (R5 to R8 for `default`).
-5. **`fix(uninstall): reject versions that are not a single name`** (R5 to R8 for `uninstall`).
-6. **`test: cover plus and local versions in home, default and uninstall`** (R4).
+5. **`fix(default): replace a dangling default link`** (R9).
+6. **`fix(uninstall): reject versions that are not a single name`** (R5 to R8 for `uninstall`).
+7. **`test: cover plus and local versions in home, default and uninstall`** (R4).
 
 ## Verification
 
@@ -134,5 +136,6 @@ After all slices are merged:
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass, on Linux, macOS and Windows in the pull request workflow.
 - [ ] `sdk home java ../x`, `sdk default java ../x` and `sdk uninstall java ../x` each print the R5 error and exit `1`.
 - [ ] After a rejected `sdk default`, `current` is unchanged. After a rejected `sdk uninstall`, with or without `--force`, nothing is removed.
+- [ ] `sdk default` with a valid version replaces a `current` link whose target is gone (R9).
 - [ ] Plain, `+` and local versions behave as before in all three commands.
 - [ ] No `.snap` file changed and no `.snap.new` file remains.
