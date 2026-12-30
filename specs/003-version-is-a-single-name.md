@@ -93,7 +93,7 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
 ## Extra Considerations
 
 - **One rule, one place.** R8 requires that the three commands never disagree, so they must share the rule.
-- **Empty version.** `sdk home java ""` reaches the native command as an empty argument. Today it prints the SDK's folder. It gets the R5 error. The message then shows nothing between the SDK and `is not a valid version`. That is acceptable, because the user typed nothing.
+- **Empty version.** `sdk home java ""` reaches the native command as an empty argument. Today it prints the SDK's folder. It gets the R5 error. The message then shows nothing between the SDK and `is not a valid version`. That is acceptable, because the user typed nothing. The line is `error: java  is not a valid version`, with two spaces, because the empty version still sits between them.
 - **The `uninstall` hint already matches.** Its "is not installed" error already uses the `sdk list <sdk>` hint. `home` and `default` keep their `sdk install` hint for "is not installed". Only the invalid-version error uses the `sdk list` hint in those two commands.
 - **Absolute paths.** `/etc` is rejected by R1 because it contains `/`. On Windows, `C:\x` and `C:x` are rejected by R2. No absolute or drive-relative form passes either rule.
 - **The copy fallback in `default`.** When `default` cannot create a symlink, it copies the version through `tmp`. R7 holds there too. The rule is checked before any of that work starts.
@@ -104,6 +104,8 @@ The core does not take a version from a project config (`.sdkmanrc`) through any
 **Framework:** the integration tests in `tests/home.rs`, `tests/default.rs` and `tests/uninstall.rs`, built on `support::virtual_env`, plus `tests/helpers.rs` for the shared rule. The existing tests set `SDKMAN_DIR` with `env::set_var` and are `#[serial]`. New tests follow the same pattern and assert plain text with `NO_COLOR=1` or the colour variables removed, as the existing ones do.
 
 For a realistic attack, the virtual SDKMAN! directory sits next to a "project" directory that contains a `bin` folder, so a traversal version names an existing directory. A rejection must come from the rule, not from the directory being missing.
+
+The virtual SDKMAN! directory and the project sit together in one temporary directory that is made for the test. A version such as `../../..` then names that temporary directory and nothing above it, so a failing run can remove only test files. A test that passes a path as the version never uses a virtual SDKMAN! directory that sits directly in the system's temporary directory.
 
 - **R1, rule cases**, in `tests/helpers.rs`. Invalid: `""`, `.`, `..`, `/`, `a/`, `/a`, `a/b`, `../x`, `../../../project`, `/etc`. Valid: `17.0.9-tem`, `21.0.1+12-open`, `my-jdk`, `a.b`, `..a`.
 - **R2, on every platform:** the Windows rule is tested in every `cargo test`, not only in Windows builds. Its cases are invalid for Windows: `a\b`, `..\x`, `C:\x`, `C:x`, `\\server\share`, `a:b`, `x.`, `x `, `.. `, `...`, `a..`.
