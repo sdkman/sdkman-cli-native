@@ -99,7 +99,14 @@ const INVALID_SINGLE_NAMES: [&str; 10] = [
     "/etc",
 ];
 
-const VALID_SINGLE_NAMES: [&str; 5] = ["17.0.9-tem", "21.0.1+12-open", "my-jdk", "a.b", "..a"];
+const VALID_SINGLE_NAMES: [&str; 6] = [
+    "17.0.9-tem",
+    "21.0.1+12-open",
+    "my-jdk",
+    "my jdk",
+    "a.b",
+    "..a",
+];
 
 #[test]
 fn should_accept_only_single_names() {
