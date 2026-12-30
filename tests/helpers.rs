@@ -1,6 +1,8 @@
 #[cfg(test)]
 use crate::support::TestCandidate;
-use sdkman_cli_native::helpers::{closest_candidate, known_candidates, require_candidate};
+use sdkman_cli_native::helpers::{
+    closest_candidate, is_single_name, known_candidates, require_candidate,
+};
 use serial_test::serial;
 use support::{prepare_sdkman_dir, VirtualEnv};
 
@@ -81,4 +83,35 @@ fn should_point_to_sdk_list_for_xyz() {
         "scala".to_string(),
     ];
     assert_eq!(closest_candidate(&all_candidates, "xyz"), None);
+}
+
+#[test]
+fn should_accept_only_single_names() {
+    let invalid = [
+        "",
+        ".",
+        "..",
+        "/",
+        "a/",
+        "/a",
+        "a/b",
+        "../x",
+        "../../../project",
+        "/etc",
+    ];
+    for name in invalid {
+        assert!(!is_single_name(name), "{name:?} must be rejected");
+    }
+
+    let valid = ["17.0.9-tem", "21.0.1+12-open", "my-jdk", "a.b", "..a"];
+    for name in valid {
+        assert!(is_single_name(name), "{name:?} must be accepted");
+    }
+}
+
+#[test]
+fn should_accept_backslash_and_colon_in_single_names() {
+    for name in ["a\\b", "a:b", "a.."] {
+        assert!(is_single_name(name), "{name:?} must be accepted");
+    }
 }
