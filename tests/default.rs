@@ -130,59 +130,13 @@ fn should_reject_missing_arguments() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 #[serial]
 fn should_reject_a_version_that_is_not_a_single_name() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    let absolute_project = holder.path().join("project");
-    let versions = [
-        "../../../project",
-        absolute_project.to_str().unwrap(),
-        ".",
-        "..",
-        "a/",
-        "",
-    ];
-    for version in versions {
-        Command::new(assert_cmd::cargo::cargo_bin!("default"))
-            .env("NO_COLOR", "1")
-            .arg("scala")
-            .arg(version)
-            .assert()
-            .failure()
-            .stdout("")
-            .stderr(format!(
-                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
-            ))
-            .code(1);
-    }
-}
-
-fn holder_with_scala_default() -> tempfile::TempDir {
-    support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    })
+    support::assert_rejects_invalid_versions(assert_cmd::cargo::cargo_bin!("default"));
 }
 
 #[test]
 #[serial]
 fn should_keep_the_default_link_for_a_rejected_version() {
-    let holder = holder_with_scala_default();
+    let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
     let recorded_target = fs::read_link(&current_link).unwrap();
@@ -204,7 +158,7 @@ fn should_keep_the_default_link_for_a_rejected_version() {
 #[test]
 #[serial]
 fn should_keep_the_default_link_absent_for_a_rejected_version() {
-    let holder = holder_with_scala_default();
+    let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
     symlink::remove_symlink_dir(&current_link).unwrap();
@@ -302,27 +256,7 @@ fn should_replace_a_dangling_file_link() -> Result<(), Box<dyn std::error::Error
 #[test]
 #[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
-
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
-        .env("NO_COLOR", "1")
-        .arg("zcala")
-        .arg("../../x")
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
-        .code(1);
+    support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("default"));
 }
 
 #[test]
@@ -398,7 +332,7 @@ fn should_set_a_plus_version_as_default() {
 #[test]
 #[serial]
 fn should_set_a_local_version_as_default() {
-    let holder = holder_with_scala_default();
+    let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     let candidate_dir = sdkman_dir.join("candidates").join("scala");
     symlink::symlink_dir(holder.path().join("project"), candidate_dir.join("my-jdk")).unwrap();

@@ -180,16 +180,7 @@ fn should_keep_the_core_rule_on_windows() {
 
 #[test]
 fn should_place_the_project_beside_the_sdkman_directory() {
-    let holder = support::virtual_env_in_holder(VirtualEnv {
-        cli_version: "0.0.1".to_string(),
-        native_version: "0.0.1".to_string(),
-        candidates: vec![TestCandidate {
-            name: "scala",
-            versions: vec!["0.0.1"],
-            current_version: "0.0.1",
-        }],
-        config: None,
-    });
+    let holder = support::holder_with_scala_default();
 
     let project_bin = holder
         .path()
