@@ -197,3 +197,36 @@ fn should_reject_a_version_that_is_not_a_single_name() {
             .code(1);
     }
 }
+
+#[test]
+#[serial]
+fn should_style_the_invalid_version_error() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+        .env("CLICOLOR_FORCE", "1")
+        .env_remove("NO_COLOR")
+        .env_remove("CLICOLOR")
+        .arg("scala")
+        .arg("../x")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(contains(
+            "\u{1b}[1mscala ../x\u{1b}[0m is not a valid version",
+        ))
+        .stderr(contains(
+            "\u{1b}[36msdk list scala\u{1b}[0m to see installed versions",
+        ))
+        .code(1);
+}
