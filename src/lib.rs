@@ -125,6 +125,28 @@ pub mod helpers {
         is_single_name(name) && !name.contains(['\\', ':']) && !name.ends_with(['.', ' '])
     }
 
+    pub fn require_valid_version(candidate: &str, version: &str) -> Result<(), CliError> {
+        let is_valid = if cfg!(windows) {
+            is_windows_single_name(version)
+        } else {
+            is_single_name(version)
+        };
+        if is_valid {
+            Ok(())
+        } else {
+            Err(CliError {
+                message: format!(
+                    "{} is not a valid version",
+                    ui::sdk_version(candidate, version)
+                ),
+                hints: vec![format!(
+                    "run {} to see installed versions",
+                    ui::cmd(&format!("sdk list {candidate}"))
+                )],
+            })
+        }
+    }
+
     pub fn remove_current_link(current_link_path: &Path) -> Result<(), CliError> {
         remove_symlink_dir(current_link_path)
             .or_else(|_| fs::remove_dir_all(current_link_path))

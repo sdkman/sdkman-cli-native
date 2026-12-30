@@ -2,6 +2,7 @@
 use crate::support::TestCandidate;
 use sdkman_cli_native::helpers::{
     closest_candidate, is_single_name, is_windows_single_name, known_candidates, require_candidate,
+    require_valid_version,
 };
 use serial_test::serial;
 use support::{prepare_sdkman_dir, VirtualEnv};
@@ -135,6 +136,29 @@ fn should_reject_windows_path_forms() {
     for name in invalid {
         assert!(!is_windows_single_name(name), "{name:?} must be rejected");
     }
+}
+
+#[test]
+fn should_build_the_invalid_version_error() {
+    let error =
+        require_valid_version("java", "../../x").expect_err("../../x is not a valid version");
+    assert!(
+        error.message.contains("java ../../x"),
+        "message was: {}",
+        error.message
+    );
+    assert!(
+        error.message.contains(" is not a valid version"),
+        "message was: {}",
+        error.message
+    );
+    assert_eq!(error.hints.len(), 1, "hints were: {:?}", error.hints);
+    assert!(
+        error.hints[0].contains("sdk list java"),
+        "hint was: {}",
+        error.hints[0]
+    );
+    assert!(require_valid_version("java", "17.0.9-tem").is_ok());
 }
 
 #[test]
