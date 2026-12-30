@@ -21,19 +21,35 @@ pub struct VirtualEnv {
 
 pub fn virtual_env(virtual_env: VirtualEnv) -> TempDir {
     let sdkman_dir = prepare_sdkman_dir();
+    populate(sdkman_dir.path(), virtual_env);
+    sdkman_dir
+}
+
+#[allow(dead_code)]
+pub fn virtual_env_in_holder(virtual_env: VirtualEnv) -> TempDir {
+    let holder = Builder::new()
+        .prefix("sdkman-holder-")
+        .tempdir()
+        .expect("could not prepare the holder directory");
+    populate(&holder.path().join(".sdkman"), virtual_env);
+    write_file(
+        holder.path(),
+        Path::new("project/bin"),
+        "tool",
+        "#!/bin/bash\necho Running tool\n".to_string(),
+    );
+    holder
+}
+
+fn populate(sdkman_dir: &Path, virtual_env: VirtualEnv) {
     let var_path = Path::new("var");
 
     // script version file
-    write_file(
-        sdkman_dir.path(),
-        var_path,
-        "version",
-        virtual_env.cli_version,
-    );
+    write_file(sdkman_dir, var_path, "version", virtual_env.cli_version);
 
     // native version file
     write_file(
-        sdkman_dir.path(),
+        sdkman_dir,
         var_path,
         "version_native",
         virtual_env.native_version,
@@ -47,16 +63,11 @@ pub fn virtual_env(virtual_env: VirtualEnv) -> TempDir {
         .collect::<Vec<&str>>()
         .join(",");
 
-    write_file(
-        sdkman_dir.path(),
-        Path::new("var"),
-        "candidates",
-        candidates_str,
-    );
+    write_file(sdkman_dir, Path::new("var"), "candidates", candidates_str);
 
     // Optional etc/config
     if let Some(config) = virtual_env.config {
-        write_file(sdkman_dir.path(), Path::new("etc"), "config", config);
+        write_file(sdkman_dir, Path::new("etc"), "config", config);
     }
 
     // Process each candidate
@@ -70,12 +81,7 @@ echo Running {} {}
 ",
                 candidate.name, version
             );
-            write_file(
-                sdkman_dir.path(),
-                Path::new(&location),
-                candidate.name,
-                content,
-            );
+            write_file(sdkman_dir, Path::new(&location), candidate.name, content);
         }
 
         let version_location = PathBuf::from(format!(
@@ -83,13 +89,11 @@ echo Running {} {}
             candidate.name, candidate.current_version
         ));
         let current_link_location = PathBuf::from(format!("candidates/{}/current", candidate.name));
-        let absolute_version = sdkman_dir.path().join(version_location.as_path());
-        let absolute_current_link = sdkman_dir.path().join(current_link_location.as_path());
+        let absolute_version = sdkman_dir.join(version_location.as_path());
+        let absolute_current_link = sdkman_dir.join(current_link_location.as_path());
         symlink_dir(absolute_version, absolute_current_link)
             .expect("cannot create current symlink");
     }
-
-    sdkman_dir
 }
 
 pub fn prepare_sdkman_dir() -> TempDir {
