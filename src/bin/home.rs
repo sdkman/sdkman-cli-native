@@ -2,7 +2,8 @@ use std::process::ExitCode;
 
 use sdkman_cli_native::cli;
 use sdkman_cli_native::helpers::{
-    infer_sdkman_dir, known_candidates, require_candidate, require_version_path,
+    infer_sdkman_dir, known_candidates, require_candidate, require_valid_version,
+    require_version_path,
 };
 use sdkman_cli_native::ui::{self, CliError};
 
@@ -32,6 +33,7 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
 
     let all_candidates = known_candidates(sdkman_dir.clone())?;
     let candidate = require_candidate(&all_candidates, candidate)?;
+    require_valid_version(&candidate, version)?;
     let version_path = require_version_path(sdkman_dir, &candidate, version)?;
 
     ui::value(ui::slashed(&version_path));
