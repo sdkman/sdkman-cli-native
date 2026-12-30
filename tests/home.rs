@@ -256,3 +256,28 @@ fn should_report_an_unknown_sdk_before_an_invalid_version() {
         .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
         .code(1);
 }
+
+#[test]
+#[serial]
+#[cfg(not(windows))]
+fn should_treat_backslash_and_colon_as_plain_characters() {
+    let sdkman_dir = scala_env(None);
+    env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
+
+    for version in ["a\\b", "a:b", "a.."] {
+        Command::new(assert_cmd::cargo::cargo_bin!("home"))
+            .env("NO_COLOR", "1")
+            .env("CLICOLOR_FORCE", "0")
+            .env_remove("CLICOLOR")
+            .arg("scala")
+            .arg(version)
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(format!(
+                "error: scala {version} is not installed\n  hint: run sdk install scala {version}\n"
+            ))
+            .stderr(contains("\u{1b}").not())
+            .code(1);
+    }
+}

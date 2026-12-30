@@ -281,3 +281,38 @@ fn should_report_an_unknown_sdk_before_an_invalid_version() {
         .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
         .code(1);
 }
+
+#[test]
+#[serial]
+#[cfg(not(windows))]
+fn should_treat_backslash_and_colon_as_plain_characters() -> Result<(), Box<dyn std::error::Error>>
+{
+    let env = VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    };
+
+    let sdkman_dir = support::virtual_env(env);
+    let dir_string = sdkman_dir.path().to_str().unwrap();
+
+    env::set_var("SDKMAN_DIR", dir_string);
+    for version in ["a\\b", "a:b", "a.."] {
+        Command::new(assert_cmd::cargo::cargo_bin!("default"))
+            .arg("scala")
+            .arg(version)
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(format!(
+                "error: scala {version} is not installed\n  hint: run sdk install scala {version}\n"
+            ))
+            .code(1);
+    }
+    Ok(())
+}
