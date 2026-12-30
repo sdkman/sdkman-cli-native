@@ -149,6 +149,7 @@ pub mod helpers {
 
     pub fn remove_current_link(current_link_path: &Path) -> Result<(), CliError> {
         remove_symlink_dir(current_link_path)
+            .or_else(|_| fs::remove_file(current_link_path))
             .or_else(|_| fs::remove_dir_all(current_link_path))
             .map_err(|error| CliError {
                 message: format!(

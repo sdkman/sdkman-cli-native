@@ -258,6 +258,45 @@ fn should_replace_a_dangling_default_link() -> Result<(), Box<dyn std::error::Er
 
 #[test]
 #[serial]
+fn should_replace_a_dangling_file_link() -> Result<(), Box<dyn std::error::Error>> {
+    let env = VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    };
+
+    let sdkman_dir = support::virtual_env(env);
+    let tmp_dir = sdkman_dir.path().join("tmp");
+    fs::create_dir_all(&tmp_dir)?;
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    let current_link = scala_dir.join("current");
+    symlink::remove_symlink_dir(&current_link)?;
+    symlink::symlink_file("gone", &current_link)?;
+
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("0.0.2")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala 0.0.2 as the default version\n")
+        .code(0);
+
+    let content = fs::read_to_string(current_link.join("bin").join("scala"))?;
+    assert!(content.contains("Running scala 0.0.2"));
+    assert_eq!(fs::read_dir(&tmp_dir)?.count(), 0);
+
+    Ok(())
+}
+
+#[test]
+#[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
     let holder = support::virtual_env_in_holder(VirtualEnv {
         cli_version: "0.0.1".to_string(),
