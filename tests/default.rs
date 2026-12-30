@@ -415,3 +415,82 @@ fn should_set_a_local_version_as_default() {
         .join("tool")
         .exists());
 }
+
+#[test]
+#[serial]
+fn should_set_a_default_when_none_exists() -> Result<(), Box<dyn std::error::Error>> {
+    let env = VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    };
+
+    let sdkman_dir = support::virtual_env(env);
+    let dir_string = sdkman_dir.path().to_str().unwrap();
+    let current_link = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current");
+    symlink::remove_symlink_dir(&current_link)?;
+
+    env::set_var("SDKMAN_DIR", dir_string);
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("0.0.2")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala 0.0.2 as the default version\n")
+        .code(0);
+
+    let content = fs::read_to_string(current_link.join("bin").join("scala"))?;
+    assert!(content.contains("Running scala 0.0.2"));
+
+    Ok(())
+}
+
+#[test]
+#[serial]
+fn should_set_a_default_over_a_directory() -> Result<(), Box<dyn std::error::Error>> {
+    let env = VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    };
+
+    let sdkman_dir = support::virtual_env(env);
+    let dir_string = sdkman_dir.path().to_str().unwrap();
+    let current_dir = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current");
+    symlink::remove_symlink_dir(&current_dir)?;
+    fs::create_dir_all(current_dir.join("old"))?;
+
+    env::set_var("SDKMAN_DIR", dir_string);
+    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("0.0.2")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala 0.0.2 as the default version\n")
+        .code(0);
+
+    let content = fs::read_to_string(current_dir.join("bin").join("scala"))?;
+    assert!(content.contains("Running scala 0.0.2"));
+
+    Ok(())
+}
