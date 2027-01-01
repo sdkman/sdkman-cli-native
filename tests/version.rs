@@ -1,8 +1,7 @@
 #[cfg(test)]
 use std::env;
-use std::{path::Path, process::Command};
+use std::path::Path;
 
-use assert_cmd::prelude::*;
 use predicates::prelude::*;
 use serial_test::serial;
 use support::VirtualEnv;
@@ -33,7 +32,7 @@ fn should_successfully_render_version() -> Result<(), Box<dyn std::error::Error>
         std::env::consts::ARCH,
     );
 
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .assert()
         .success()
         .stdout(expected)
@@ -55,7 +54,7 @@ fn should_error_if_version_file_not_present() -> Result<(), Box<dyn std::error::
     } else {
         "no such file or directory"
     };
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .assert()
         .failure()
         .stderr(predicate::str::contains("error: cannot read"))
@@ -83,7 +82,7 @@ fn should_error_if_version_file_empty() -> Result<(), Box<dyn std::error::Error>
 
     env::set_var("SDKMAN_DIR", sdkman_dir.path().as_os_str());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .assert()
         .failure()
         .stderr(predicate::str::contains("error: cannot read"))
@@ -97,7 +96,7 @@ fn should_error_if_version_file_empty() -> Result<(), Box<dyn std::error::Error>
 #[test]
 #[serial]
 fn should_reject_extra_arguments() -> Result<(), Box<dyn std::error::Error>> {
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .arg("extra")
         .assert()
         .failure()
@@ -111,7 +110,7 @@ fn should_reject_extra_arguments() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 #[serial]
 fn should_reject_unknown_option() -> Result<(), Box<dyn std::error::Error>> {
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .arg("--bogus")
         .assert()
         .failure()
@@ -144,7 +143,7 @@ fn should_include_os_and_arch_info() -> Result<(), Box<dyn std::error::Error>> {
     let contains_os = predicate::str::contains(os.to_string());
     let contains_arch = predicate::str::contains(arch.to_string());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("version"))
+    support::command(assert_cmd::cargo::cargo_bin!("version"))
         .assert()
         .success()
         .stdout(contains_os.and(contains_arch))

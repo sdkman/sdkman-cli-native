@@ -1,5 +1,3 @@
-#[cfg(test)]
-use assert_cmd::Command;
 use predicates::prelude::PredicateBooleanExt;
 use predicates::str::contains;
 use serial_test::serial;
@@ -27,7 +25,7 @@ fn should_successfully_display_current_candidate_home() -> Result<(), Box<dyn st
 
     env::set_var("SDKMAN_DIR", dir_string);
     let expected_output = format!("{}/candidates/scala/0.0.1\n", dir_string.replace('\\', "/"));
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .arg("scala")
         .arg("0.0.1")
         .assert()
@@ -57,7 +55,7 @@ fn should_fail_if_candidate_home_is_not_found() -> Result<(), Box<dyn std::error
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -87,10 +85,8 @@ fn should_style_error_line_under_clicolor_force() {
     let sdkman_dir = scala_env(None);
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("CLICOLOR_FORCE", "1")
-        .env_remove("NO_COLOR")
-        .env_remove("CLICOLOR")
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -108,10 +104,8 @@ fn should_keep_value_plain_under_clicolor_force() {
     env::set_var("SDKMAN_DIR", dir_string);
 
     let expected_output = format!("{}/candidates/scala/0.0.1\n", dir_string.replace('\\', "/"));
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("CLICOLOR_FORCE", "1")
-        .env_remove("NO_COLOR")
-        .env_remove("CLICOLOR")
         .arg("scala")
         .arg("0.0.1")
         .assert()
@@ -127,10 +121,9 @@ fn should_keep_output_plain_under_no_color() {
     let sdkman_dir = scala_env(None);
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("NO_COLOR", "1")
         .env("CLICOLOR_FORCE", "0")
-        .env_remove("CLICOLOR")
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -146,10 +139,7 @@ fn should_keep_output_plain_when_config_disables_colour() {
     let sdkman_dir = scala_env(Some("sdkman_colour_enable=false\n".to_string()));
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
-        .env_remove("CLICOLOR_FORCE")
-        .env_remove("NO_COLOR")
-        .env_remove("CLICOLOR")
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -171,10 +161,8 @@ fn should_style_the_invalid_version_error() {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("CLICOLOR_FORCE", "1")
-        .env_remove("NO_COLOR")
-        .env_remove("CLICOLOR")
         .arg("scala")
         .arg("../x")
         .assert()
@@ -203,10 +191,9 @@ fn should_treat_backslash_and_colon_as_plain_characters() {
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
     for version in ["a\\b", "a:b", "a.."] {
-        Command::new(assert_cmd::cargo::cargo_bin!("home"))
+        support::command(assert_cmd::cargo::cargo_bin!("home"))
             .env("NO_COLOR", "1")
             .env("CLICOLOR_FORCE", "0")
-            .env_remove("CLICOLOR")
             .arg("scala")
             .arg(version)
             .assert()
@@ -240,7 +227,7 @@ fn should_print_the_home_of_a_plus_version() {
         "{}/candidates/scala/21.0.1+12-open\n",
         dir_string.replace('\\', "/")
     );
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .arg("scala")
         .arg("21.0.1+12-open")
         .assert()
@@ -267,7 +254,7 @@ fn should_print_the_home_of_a_local_version() {
         "{}/candidates/scala/my-jdk\n",
         dir_string.replace('\\', "/")
     );
-    Command::new(assert_cmd::cargo::cargo_bin!("home"))
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
         .arg("scala")
         .arg("my-jdk")
         .assert()
