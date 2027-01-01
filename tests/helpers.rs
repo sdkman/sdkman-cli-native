@@ -31,8 +31,8 @@ fn should_fail_if_candidate_is_unknown() -> Result<(), Box<dyn std::error::Error
     };
 
     let sdkman_dir = support::virtual_env(env);
-    let candidates =
-        known_candidates(sdkman_dir.keep()).expect("the candidates file should be readable");
+    let candidates = known_candidates(sdkman_dir.path().to_path_buf())
+        .expect("the candidates file should be readable");
 
     let error = require_candidate(&candidates, "jav").expect_err("jav is not a known SDK");
     assert!(
@@ -54,7 +54,8 @@ fn should_fail_if_candidate_is_unknown() -> Result<(), Box<dyn std::error::Error
 #[serial]
 fn should_fail_if_candidate_file_is_missing() {
     let sdkman_dir = prepare_sdkman_dir();
-    let error = known_candidates(sdkman_dir.keep()).expect_err("a missing file must be an error");
+    let error = known_candidates(sdkman_dir.path().to_path_buf())
+        .expect_err("a missing file must be an error");
     assert!(
         error.message.contains("cannot read"),
         "message was: {}",
