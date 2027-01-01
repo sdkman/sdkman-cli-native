@@ -1,8 +1,6 @@
 use std::env;
 use std::path::Path;
-use std::process::Command;
 
-use assert_cmd::prelude::*;
 use serial_test::serial;
 use support::{TestCandidate, VirtualEnv};
 
@@ -29,7 +27,7 @@ fn should_show_current_version_for_specific_candidate() -> Result<(), Box<dyn st
     let sdkman_dir = support::virtual_env(env);
     env::set_var("SDKMAN_DIR", sdkman_dir.path().as_os_str());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("current"))
+    support::command(assert_cmd::cargo::cargo_bin!("current"))
         .arg(name)
         .assert()
         .success()
@@ -74,7 +72,7 @@ fn should_show_current_versions_for_all_candidates() -> Result<(), Box<dyn std::
 
     let expected = "Default versions\n  java    11.0.15-tem\n  kotlin  1.7.22\n";
 
-    Command::new(assert_cmd::cargo::cargo_bin!("current"))
+    support::command(assert_cmd::cargo::cargo_bin!("current"))
         .assert()
         .success()
         .stdout(expected)
@@ -110,7 +108,7 @@ fn should_show_error_for_non_existent_candidate() -> Result<(), Box<dyn std::err
 
     let expected = "error: unknown SDK invalid\n  hint: run sdk list to see all SDKs\n";
 
-    Command::new(assert_cmd::cargo::cargo_bin!("current"))
+    support::command(assert_cmd::cargo::cargo_bin!("current"))
         .arg(invalid_name)
         .assert()
         .failure()
@@ -145,7 +143,7 @@ fn should_show_error_for_candidate_with_no_current_version(
     let expected =
         "error: kotlin has no default version\n  hint: run sdk default kotlin <version>\n";
 
-    Command::new(assert_cmd::cargo::cargo_bin!("current"))
+    support::command(assert_cmd::cargo::cargo_bin!("current"))
         .arg(candidate_name)
         .assert()
         .failure()
@@ -175,7 +173,7 @@ fn should_show_message_when_no_candidates_in_use() -> Result<(), Box<dyn std::er
 
     let expected = "No SDK has a default version\n  hint: run sdk install <sdk>\n";
 
-    Command::new(assert_cmd::cargo::cargo_bin!("current"))
+    support::command(assert_cmd::cargo::cargo_bin!("current"))
         .assert()
         .stdout("")
         .stderr(expected)

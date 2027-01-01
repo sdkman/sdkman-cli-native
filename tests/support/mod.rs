@@ -6,6 +6,21 @@ use symlink::symlink_dir;
 
 use tempfile::{Builder, TempDir};
 
+/// The colour variables that a shell may export. They change how the native
+/// commands style their output, so no test may inherit them.
+const COLOUR_VARIABLES: [&str; 3] = ["CLICOLOR_FORCE", "NO_COLOR", "CLICOLOR"];
+
+/// Prepares a run of a native command with none of the shell's colour
+/// variables. A test that checks colour sets the ones it needs on the result.
+#[allow(dead_code)]
+pub fn command(binary: &Path) -> assert_cmd::Command {
+    let mut command = assert_cmd::Command::new(binary);
+    for variable in COLOUR_VARIABLES {
+        command.env_remove(variable);
+    }
+    command
+}
+
 pub struct TestCandidate {
     pub name: &'static str,
     pub versions: Vec<&'static str>,
@@ -71,7 +86,7 @@ pub fn assert_rejects_invalid_versions(binary: &Path) {
         "",
     ];
     for version in versions {
-        assert_cmd::Command::new(binary)
+        command(binary)
             .env("NO_COLOR", "1")
             .arg("scala")
             .arg(version)
@@ -90,7 +105,7 @@ pub fn assert_reports_unknown_sdk_first(binary: &Path) {
     let holder = holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
-    assert_cmd::Command::new(binary)
+    command(binary)
         .env("NO_COLOR", "1")
         .arg("zcala")
         .arg("../../x")

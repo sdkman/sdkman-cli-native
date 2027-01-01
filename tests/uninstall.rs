@@ -1,5 +1,3 @@
-#[cfg(test)]
-use assert_cmd::Command;
 use serial_test::serial;
 use std::env;
 use std::fs;
@@ -26,7 +24,7 @@ fn should_successfully_remove_unused_candidate_version() -> Result<(), Box<dyn s
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("0.0.1")
         .assert()
@@ -65,7 +63,7 @@ fn should_successfully_remove_current_candidate_version_when_forced(
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("0.0.2")
         .arg("--force")
@@ -105,7 +103,7 @@ fn should_fail_if_candidate_version_is_current_when_not_forced(
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -138,7 +136,7 @@ fn should_fail_if_candidate_is_invalid() -> Result<(), Box<dyn std::error::Error
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("zcala")
         .arg("0.0.2")
         .assert()
@@ -167,7 +165,7 @@ fn should_fail_if_candidate_version_is_not_found() -> Result<(), Box<dyn std::er
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -225,7 +223,7 @@ fn should_remove_nothing_for_a_rejected_version() {
             let tree_before = tree(holder.path());
             let current_before = fs::read_link(&current_link).unwrap();
 
-            let mut command = Command::new(assert_cmd::cargo::cargo_bin!("uninstall"));
+            let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
             command.env("NO_COLOR", "1").arg("scala").arg(version);
             if force {
                 command.arg("--force");
@@ -272,7 +270,7 @@ fn should_treat_backslash_and_colon_as_plain_characters() -> Result<(), Box<dyn 
 
     env::set_var("SDKMAN_DIR", dir_string);
     for version in ["a\\b", "a:b", "a.."] {
-        Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+        support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
             .arg("scala")
             .arg(version)
             .assert()
@@ -301,7 +299,7 @@ fn should_uninstall_a_plus_version() {
     });
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("21.0.1+12-open")
         .assert()
@@ -328,7 +326,7 @@ fn should_uninstall_a_local_version() {
     symlink::symlink_dir(holder.path().join("project"), &local_version).unwrap();
     env::set_var("SDKMAN_DIR", &sdkman_dir);
 
-    Command::new(assert_cmd::cargo::cargo_bin!("uninstall"))
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
         .arg("scala")
         .arg("my-jdk")
         .assert()

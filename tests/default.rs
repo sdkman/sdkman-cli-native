@@ -1,5 +1,3 @@
-#[cfg(test)]
-use assert_cmd::Command;
 use serial_test::serial;
 use std::{env, fs};
 use support::{TestCandidate, VirtualEnv};
@@ -24,7 +22,7 @@ fn should_set_an_installed_version_as_default() -> Result<(), Box<dyn std::error
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -64,7 +62,7 @@ fn should_reset_the_current_default_version_as_default() -> Result<(), Box<dyn s
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.1")
         .assert()
@@ -104,7 +102,7 @@ fn should_not_set_an_uninstalled_version_as_default() -> Result<(), Box<dyn std:
     let dir_string = sdkman_dir.path().to_str().unwrap();
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -118,7 +116,7 @@ fn should_not_set_an_uninstalled_version_as_default() -> Result<(), Box<dyn std:
 #[test]
 #[serial]
 fn should_reject_missing_arguments() -> Result<(), Box<dyn std::error::Error>> {
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .assert()
         .failure()
         .stdout("")
@@ -144,7 +142,7 @@ fn should_keep_the_default_link_for_a_rejected_version() {
     fs::create_dir_all(&tmp_dir).unwrap();
 
     env::set_var("SDKMAN_DIR", &sdkman_dir);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("../../../project")
         .assert()
@@ -166,7 +164,7 @@ fn should_keep_the_default_link_absent_for_a_rejected_version() {
     fs::create_dir_all(&tmp_dir).unwrap();
 
     env::set_var("SDKMAN_DIR", &sdkman_dir);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("../../../project")
         .assert()
@@ -198,7 +196,7 @@ fn should_replace_a_dangling_default_link() -> Result<(), Box<dyn std::error::Er
     fs::remove_dir_all(scala_dir.join("0.0.1"))?;
 
     env::set_var("SDKMAN_DIR", sdkman_dir.path());
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -237,7 +235,7 @@ fn should_replace_a_dangling_file_link() -> Result<(), Box<dyn std::error::Error
     symlink::symlink_file("gone", &current_link)?;
 
     env::set_var("SDKMAN_DIR", sdkman_dir.path());
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -280,7 +278,7 @@ fn should_treat_backslash_and_colon_as_plain_characters() -> Result<(), Box<dyn 
 
     env::set_var("SDKMAN_DIR", dir_string);
     for version in ["a\\b", "a:b", "a.."] {
-        Command::new(assert_cmd::cargo::cargo_bin!("default"))
+        support::command(assert_cmd::cargo::cargo_bin!("default"))
             .arg("scala")
             .arg(version)
             .assert()
@@ -309,7 +307,7 @@ fn should_set_a_plus_version_as_default() {
     });
     env::set_var("SDKMAN_DIR", sdkman_dir.path().to_str().unwrap());
 
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("21.0.1+12-open")
         .assert()
@@ -338,7 +336,7 @@ fn should_set_a_local_version_as_default() {
     symlink::symlink_dir(holder.path().join("project"), candidate_dir.join("my-jdk")).unwrap();
     env::set_var("SDKMAN_DIR", &sdkman_dir);
 
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("my-jdk")
         .assert()
@@ -378,7 +376,7 @@ fn should_set_a_default_when_none_exists() -> Result<(), Box<dyn std::error::Err
     symlink::remove_symlink_dir(&current_link)?;
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
@@ -418,7 +416,7 @@ fn should_set_a_default_over_a_directory() -> Result<(), Box<dyn std::error::Err
     fs::create_dir_all(current_dir.join("old"))?;
 
     env::set_var("SDKMAN_DIR", dir_string);
-    Command::new(assert_cmd::cargo::cargo_bin!("default"))
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
         .arg("0.0.2")
         .assert()
