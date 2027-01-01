@@ -102,7 +102,7 @@ Today the three commands check a version in this order (003 R6):
 
 ## Testing Considerations
 
-**Framework:** the integration tests in `tests/home.rs`, `tests/default.rs` and `tests/uninstall.rs`, built on `tests/support`, and `tests/helpers.rs` for shared helpers. Tests follow the pattern of spec 003: `#[serial]`, `SDKMAN_DIR` set per test, plain-text assertions.
+**Framework:** the integration tests in `tests/home.rs`, `tests/default.rs` and `tests/uninstall.rs`, built on `tests/support`, and `tests/helpers.rs` for shared helpers. Tests follow the pattern of spec 003: `#[serial]`, `SDKMAN_DIR` set per test, plain-text assertions. Every command is started with `support::command`, which clears the colour variables the shell may export (`CLICOLOR_FORCE`, `NO_COLOR`, `CLICOLOR`). A test that checks colour sets the ones it needs on the result.
 
 The pull request workflow runs on Linux, macOS and Windows. The case tests must run on all three. On Linux they pass without the fix, because Linux names are case-sensitive. On macOS and Windows they fail without it.
 
