@@ -72,8 +72,8 @@ Today the three commands check a version in this order (003 R6):
 
 ### A failed `default` keeps the previous default
 
-- **R6. Previous default kept.** When `sdk default` cannot make the new version the default version, it prints its error, exits `1`, and leaves `candidates/<sdk>/current` exactly as it was before the command ran: the same link with the same target, the same copied directory, a link whose target is gone (003 R9), or still absent. This covers every way the change can fail: the link cannot be created, the copy fails, or the copy cannot be moved into place.
-- **R7. Nothing left behind.** After a failed `sdk default`, nothing the command created remains, in `tmp` or in `candidates/<sdk>/`. Staged entries use names unique to each run, so nothing an earlier run left behind can make `default` fail.
+- **R6. Previous default kept.** When `sdk default` cannot make the new version the default version, it prints its error, exits `1`, and leaves `candidates/<sdk>/current` exactly as it was before the command ran: the same link with the same target, the same copied directory, a link whose target is gone (003 R9), or still absent. This covers every way the change can fail: the old `current` cannot be moved aside, the link cannot be created, the copy fails, or the new link or copy cannot be moved into place. The old `current`, link or copy, is never deleted or changed before the new one is in place. While the change runs, the old `current` is kept aside in `$SDKMAN_DIR/tmp`, never elsewhere in `candidates/<sdk>/`, where it would show up as a version.
+- **R7. Nothing left behind.** After a failed `sdk default`, nothing the command created remains, in `tmp` or in `candidates/<sdk>/`. Staged entries live in `tmp`, never in `candidates/<sdk>/`, and use names unique to each run, so nothing an earlier run left behind can make `default` fail. `default` creates `tmp` when it is missing, so a missing `tmp` never makes it fail where it succeeds today.
 - **R8. Success unchanged.** When `sdk default` succeeds, its output and result are as today: a link where the system allows one, otherwise a copy with the existing warning. 003 R9 still holds.
 
 ### Order of checks
@@ -100,7 +100,7 @@ Today the three commands check a version in this order (003 R6):
 
 - **Why `home` rejects `current` too.** `sdk home java current` printed a path that always exists, so a script could use `export JAVA_HOME=$(sdk home java current)`. Such a script now gets an error and an empty result. The path of the default version is always `$SDKMAN_DIR/candidates/<sdk>/current`, so a script that needs it can build it without `sdk home`.
 - **Case and `current`.** On macOS and Windows, `CURRENT` opens the `current` link today. Under R2 and R3 it is not installed, and R4 never suggests `current`, so it gets the command's usual hint.
-- **R6 is about the end state.** How `default` keeps the previous default version is left to the implementation, for example by building the new link or copy under another name first and moving it into place, or by restoring the old `current` on failure. What matters is that no failure leaves the SDK with a different or missing default version.
+- **R6 is about the end state.** How `default` keeps the previous default version is left to the implementation, for example by building the new link or copy in `tmp` first and moving it into place. What matters is that no failure leaves the SDK with a different or missing default version.
 - **Help snapshots.** No help page changes, so no `.snap` file changes. A `.snap.new` file is a failure.
 
 ## Testing Considerations
@@ -113,8 +113,8 @@ The pull request workflow runs on Linux, macOS and Windows. The case tests must 
 - **R2 and R3**, for each command: with `17.0.9-tem` installed, `17.0.9-TEM` gives "is not installed". `uninstall` and `uninstall --force` with `17.0.9-TEM`, where `17.0.9-tem` is the default version, remove nothing and leave `current` unchanged. `CURRENT` gives "is not installed" with the command's usual hint.
 - **R4**, for each command: the `did you mean` hint for a version that differs only in case. The usual hint when no version matches apart from case. On Linux only (`#[cfg(target_os = "linux")]`), with `17.0.9-Tem` and `17.0.9-tem` both installed, `17.0.9-TEM` suggests `17.0.9-Tem`.
 - **R5**: a local version still works in all three commands. The existing 003 tests cover this and must stay green.
-- **R6 and R7**: make both the link and the copy fail, once with an existing `current` link, once with a dangling one and once with none. Each time, `default` exits `1` and `current` is as it was. Create `tmp` in the fixture first, and assert it holds no entry afterwards. Also cover a copy that succeeds but cannot be moved into place. Finding a way to make the link and copy fail without root is part of the work.
-- **R7**: start with a stale `tmp/<version>` in the fixture and force the copy fallback. `default` still succeeds, and nothing it created remains in `tmp` or in `candidates/<sdk>/`.
+- **R6 and R7**: make both the link and the copy fail, once with an existing `current` link, once with a dangling one, once with a copied directory and once with none. Each time, `default` exits `1` and `current` is as it was. Create `tmp` in the fixture first, and assert it holds no entry afterwards. Also cover a copy that succeeds but cannot be moved into place. Finding a way to make the link and copy fail without root is part of the work.
+- **R7**: start with a stale `tmp/<version>` in the fixture and force the copy fallback. `default` still succeeds, and nothing it created remains in `tmp` or in `candidates/<sdk>/`. With no `tmp` at all, `default` with a valid version still succeeds with today's output.
 - **R8**: the existing `default` tests stay green unchanged.
 - **R9**: an invalid SDK with `current` reports the unknown SDK. `a/` still gets the 003 error, not the R1 error.
 - **R11**: on macOS and Windows, with `current` linked to `<SDKMAN_DIR>/candidates/java/17.0.9-TEM` and `17.0.9-tem` installed, `uninstall java 17.0.9-tem` without `--force` gives "is the default version" and removes nothing.
