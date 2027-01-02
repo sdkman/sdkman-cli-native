@@ -1,3 +1,4 @@
+use predicates::prelude::PredicateBooleanExt;
 use serial_test::serial;
 use std::env;
 use std::fs;
@@ -379,6 +380,49 @@ hint: or run sdk uninstall --force scala 17.0.9-tem\n",
 #[serial]
 fn should_guard_a_default_linked_through_another_path() {
     assert_guards_default(|_| Path::new("..").join("scala").join("17.0.9-tem"));
+}
+
+#[test]
+#[serial]
+#[cfg(any(target_os = "macos", windows))]
+fn should_guard_a_default_linked_in_another_case() {
+    assert_guards_default(|scala_dir| scala_dir.join("17.0.9-TEM"));
+}
+
+#[test]
+#[serial]
+fn should_warn_when_current_is_a_copy() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.2",
+        }],
+        config: None,
+    });
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    let current_dir = scala_dir.join("current");
+    symlink::remove_symlink_dir(&current_dir).unwrap();
+    fs::create_dir(&current_dir).unwrap();
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
+        .arg("scala")
+        .arg("0.0.1")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr(
+            predicates::str::contains(
+                "warning: cannot tell which version is the default version of scala",
+            )
+            .and(predicates::str::contains("✓ Uninstalled scala 0.0.1")),
+        )
+        .code(0);
+
+    assert!(fs::symlink_metadata(scala_dir.join("0.0.1")).is_err());
 }
 
 #[test]
