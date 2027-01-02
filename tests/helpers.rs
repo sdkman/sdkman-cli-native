@@ -227,6 +227,35 @@ fn should_list_installed_versions_in_byte_order() {
 }
 
 #[test]
+fn should_report_no_version_for_an_sdk_without_a_folder() {
+    let sdkman_dir = prepare_sdkman_dir();
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    assert!(!scala_dir.exists());
+
+    assert!(installed_versions(&scala_dir).is_empty());
+
+    let usual_hint = install_hint("scala", "0.0.1");
+    let error = require_version_path(
+        sdkman_dir.path().to_path_buf(),
+        "scala",
+        "0.0.1",
+        usual_hint.clone(),
+    )
+    .expect_err("0.0.1 is not installed");
+    assert!(
+        error.message.contains("scala 0.0.1"),
+        "message was: {}",
+        error.message
+    );
+    assert!(
+        error.message.contains(" is not installed"),
+        "message was: {}",
+        error.message
+    );
+    assert_eq!(error.hints, vec![usual_hint]);
+}
+
+#[test]
 fn should_suggest_the_spelling_in_another_case() {
     let sdkman_dir = support::virtual_env(VirtualEnv {
         cli_version: "0.0.1".to_string(),
