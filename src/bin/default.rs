@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs_extra::copy_items;
 use fs_extra::dir::CopyOptions;
-use symlink::symlink_dir;
+use symlink::{remove_symlink_dir, symlink_dir};
 
 use sdkman_cli_native::cli;
 use sdkman_cli_native::constants::{CANDIDATES_DIR, CURRENT_DIR, TMP_DIR};
@@ -124,19 +124,33 @@ fn replace_current(
     let has_current = fs::symlink_metadata(current_link_path).is_ok();
     if has_current {
         injected_fault("aside")
-            .and_then(|()| fs::rename(current_link_path, &aside_path))
+            .and_then(|()| move_entry(current_link_path, &aside_path))
             .map_err(|error| cannot_move(current_link_path, &aside_path, &error))?;
     }
 
     if let Err(error) =
-        injected_fault("place").and_then(|()| fs::rename(&staged_path, current_link_path))
+        injected_fault("place").and_then(|()| move_entry(&staged_path, current_link_path))
     {
         if has_current {
-            let _ = fs::rename(&aside_path, current_link_path);
+            let _ = move_entry(&aside_path, current_link_path);
         }
         return Err(cannot_move(&staged_path, current_link_path, &error));
     }
     Ok(copied)
+}
+
+fn move_entry(source: &Path, target: &Path) -> io::Result<()> {
+    let crossing_error = match injected_fault("device")
+        .map_err(|error| io::Error::new(io::ErrorKind::CrossesDevices, error))
+        .and_then(|()| fs::rename(source, target))
+    {
+        Err(error) if error.kind() == io::ErrorKind::CrossesDevices => error,
+        renamed => return renamed,
+    };
+    // Only a link is recreated across file systems; a directory keeps the rename error.
+    let link_target = fs::read_link(source).map_err(|_| crossing_error)?;
+    symlink_dir(&link_target, target)?;
+    remove_symlink_dir(source).or_else(|_| fs::remove_file(source))
 }
 
 fn cannot_move(source: &Path, target: &Path, error: &io::Error) -> CliError {
