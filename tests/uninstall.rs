@@ -188,6 +188,15 @@ fn should_reject_current_as_a_version() {
     support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
 
+#[test]
+#[serial]
+fn should_require_the_exact_spelling() {
+    support::assert_requires_exact_spelling(
+        assert_cmd::cargo::cargo_bin!("uninstall"),
+        "run sdk list scala to see installed versions",
+    );
+}
+
 fn tree(root: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut pending = vec![root.to_path_buf()];

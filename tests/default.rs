@@ -139,6 +139,15 @@ fn should_reject_current_as_a_version() {
 
 #[test]
 #[serial]
+fn should_require_the_exact_spelling() {
+    support::assert_requires_exact_spelling(
+        assert_cmd::cargo::cargo_bin!("default"),
+        "run sdk install scala CURRENT",
+    );
+}
+
+#[test]
+#[serial]
 fn should_keep_the_default_link_for_a_rejected_version() {
     let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");

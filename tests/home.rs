@@ -163,6 +163,15 @@ fn should_reject_current_as_a_version() {
 
 #[test]
 #[serial]
+fn should_require_the_exact_spelling() {
+    support::assert_requires_exact_spelling(
+        assert_cmd::cargo::cargo_bin!("home"),
+        "run sdk install scala CURRENT",
+    );
+}
+
+#[test]
+#[serial]
 fn should_style_the_invalid_version_error() {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
