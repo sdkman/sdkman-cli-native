@@ -46,6 +46,48 @@ fn should_set_an_installed_version_as_default() -> Result<(), Box<dyn std::error
 
 #[test]
 #[serial]
+fn should_create_tmp_when_it_is_missing() -> Result<(), Box<dyn std::error::Error>> {
+    let env = VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    };
+
+    let sdkman_dir = support::virtual_env(env);
+    let tmp_dir = sdkman_dir.path().join("tmp");
+    assert!(!tmp_dir.exists());
+
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("0.0.2")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("✓ Set scala 0.0.2 as the default version\n")
+        .code(0);
+
+    let file = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current")
+        .join("bin")
+        .join("scala");
+    assert!(fs::read_to_string(file)?.contains("Running scala 0.0.2"));
+    assert!(tmp_dir.is_dir());
+    assert_eq!(fs::read_dir(&tmp_dir)?.count(), 0);
+
+    Ok(())
+}
+
+#[test]
+#[serial]
 fn should_reset_the_current_default_version_as_default() -> Result<(), Box<dyn std::error::Error>> {
     let env = VirtualEnv {
         cli_version: "0.0.1".to_string(),

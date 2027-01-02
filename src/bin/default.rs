@@ -1,6 +1,8 @@
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use fs_extra::copy_items;
 use fs_extra::dir::CopyOptions;
@@ -54,32 +56,19 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
         .join(&candidate)
         .join(CURRENT_DIR);
 
-    if fs::symlink_metadata(&current_link_path).is_ok() {
-        remove_current_link(&current_link_path)?;
-    }
+    let stage_dir = tmp_dir.join(stage_dir_name());
+    fs::create_dir_all(&stage_dir).map_err(|error| CliError {
+        message: format!(
+            "cannot create {}: {}",
+            ui::path(&stage_dir),
+            os_reason(&error)
+        ),
+        hints: vec![],
+    })?;
 
-    let copied = symlink_dir(&version_path, &current_link_path).is_err();
-    if copied {
-        copy_items(&[&version_path], &tmp_dir, &CopyOptions::new()).map_err(|error| CliError {
-            message: format!(
-                "cannot copy {} to {}: {}",
-                ui::path(&version_path),
-                ui::path(&tmp_dir),
-                copy_reason(&error)
-            ),
-            hints: vec![],
-        })?;
-        let tmp_version_path = tmp_dir.join(version);
-        fs::rename(&tmp_version_path, &current_link_path).map_err(|error| CliError {
-            message: format!(
-                "cannot move {} to {}: {}",
-                ui::path(&tmp_version_path),
-                ui::path(&current_link_path),
-                os_reason(&error)
-            ),
-            hints: vec![],
-        })?;
-    }
+    let replaced = replace_current(&version_path, &current_link_path, &tmp_dir, version);
+    let _ = fs::remove_dir_all(&stage_dir);
+    let copied = replaced?;
 
     ui::success(format!(
         "Set {} as the default version",
@@ -92,6 +81,48 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
         ));
     }
     Ok(())
+}
+
+fn stage_dir_name() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    format!("default-{}-{}", std::process::id(), nanos)
+}
+
+fn replace_current(
+    version_path: &Path,
+    current_link_path: &Path,
+    tmp_dir: &Path,
+    version: &str,
+) -> Result<bool, CliError> {
+    if fs::symlink_metadata(current_link_path).is_ok() {
+        remove_current_link(current_link_path)?;
+    }
+
+    let copied = symlink_dir(version_path, current_link_path).is_err();
+    if copied {
+        copy_items(&[version_path], tmp_dir, &CopyOptions::new()).map_err(|error| CliError {
+            message: format!(
+                "cannot copy {} to {}: {}",
+                ui::path(version_path),
+                ui::path(tmp_dir),
+                copy_reason(&error)
+            ),
+            hints: vec![],
+        })?;
+        let tmp_version_path = tmp_dir.join(version);
+        fs::rename(&tmp_version_path, current_link_path).map_err(|error| CliError {
+            message: format!(
+                "cannot move {} to {}: {}",
+                ui::path(&tmp_version_path),
+                ui::path(current_link_path),
+                os_reason(&error)
+            ),
+            hints: vec![],
+        })?;
+    }
+    Ok(copied)
 }
 
 fn copy_reason(error: &fs_extra::error::Error) -> String {
