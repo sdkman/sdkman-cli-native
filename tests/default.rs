@@ -133,6 +133,12 @@ fn should_reject_a_version_that_is_not_a_single_name() {
 
 #[test]
 #[serial]
+fn should_reject_current_as_a_version() {
+    support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("default"));
+}
+
+#[test]
+#[serial]
 fn should_keep_the_default_link_for_a_rejected_version() {
     let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");

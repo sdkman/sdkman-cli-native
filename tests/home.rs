@@ -157,6 +157,12 @@ fn should_reject_a_version_that_is_not_a_single_name() {
 
 #[test]
 #[serial]
+fn should_reject_current_as_a_version() {
+    support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("home"));
+}
+
+#[test]
+#[serial]
 fn should_style_the_invalid_version_error() {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));

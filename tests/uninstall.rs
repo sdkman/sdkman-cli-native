@@ -182,6 +182,12 @@ fn should_reject_a_version_that_is_not_a_single_name() {
     support::assert_rejects_invalid_versions(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
 
+#[test]
+#[serial]
+fn should_reject_current_as_a_version() {
+    support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("uninstall"));
+}
+
 fn tree(root: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut pending = vec![root.to_path_buf()];

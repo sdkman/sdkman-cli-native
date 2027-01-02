@@ -1,5 +1,5 @@
 use std::env;
-use std::fs::{create_dir_all, File};
+use std::fs::{self, create_dir_all, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use symlink::symlink_dir;
@@ -101,19 +101,44 @@ pub fn assert_rejects_invalid_versions(binary: &Path) {
 }
 
 #[allow(dead_code)]
+pub fn assert_rejects_current(binary: &Path) {
+    let holder = holder_with_scala_default();
+    let sdkman_dir = holder.path().join(".sdkman");
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    let recorded_target = fs::read_link(&current_link).unwrap();
+
+    command(binary)
+        .env("NO_COLOR", "1")
+        .arg("scala")
+        .arg("current")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(
+            "error: scala current is not a valid version\n  hint: run sdk current scala to see the default version\n",
+        )
+        .code(1);
+
+    assert_eq!(fs::read_link(&current_link).unwrap(), recorded_target);
+}
+
+#[allow(dead_code)]
 pub fn assert_reports_unknown_sdk_first(binary: &Path) {
     let holder = holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
-    command(binary)
-        .env("NO_COLOR", "1")
-        .arg("zcala")
-        .arg("../../x")
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
-        .code(1);
+    for version in ["../../x", "current"] {
+        command(binary)
+            .env("NO_COLOR", "1")
+            .arg("zcala")
+            .arg(version)
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr("error: unknown SDK zcala\n  hint: did you mean scala?\n")
+            .code(1);
+    }
 }
 
 fn populate(sdkman_dir: &Path, virtual_env: VirtualEnv) {
