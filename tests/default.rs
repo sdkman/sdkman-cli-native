@@ -161,6 +161,28 @@ fn should_keep_the_default_link_for_a_rejected_version() {
 
 #[test]
 #[serial]
+fn should_write_nothing_for_the_version_current() {
+    let holder = support::holder_with_scala_default();
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    let recorded_target = fs::read_link(&current_link).unwrap();
+    let tmp_dir = sdkman_dir.join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
+
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+    support::command(assert_cmd::cargo::cargo_bin!("default"))
+        .arg("scala")
+        .arg("current")
+        .assert()
+        .failure()
+        .code(1);
+
+    assert_eq!(fs::read_link(&current_link).unwrap(), recorded_target);
+    assert_eq!(fs::read_dir(&tmp_dir).unwrap().count(), 0);
+}
+
+#[test]
+#[serial]
 fn should_keep_the_default_link_absent_for_a_rejected_version() {
     let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");

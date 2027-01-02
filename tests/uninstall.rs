@@ -251,6 +251,46 @@ fn should_remove_nothing_for_a_rejected_version() {
 
 #[test]
 #[serial]
+fn should_remove_nothing_for_the_version_current() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.2",
+        }],
+        config: None,
+    });
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+
+    for force in [false, true] {
+        let tree_before = tree(holder.path());
+        let current_before = fs::read_link(&current_link).unwrap();
+
+        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
+        command.env("NO_COLOR", "1").arg("scala").arg("current");
+        if force {
+            command.arg("--force");
+        }
+        command
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(
+                "error: scala current is not a valid version\n  hint: run sdk current scala to see the default version\n",
+            )
+            .code(1);
+
+        assert_eq!(tree(holder.path()), tree_before);
+        assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
+    }
+}
+
+#[test]
+#[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
     support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("uninstall"));
 }

@@ -185,6 +185,28 @@ fn should_style_the_invalid_version_error() {
 
 #[test]
 #[serial]
+fn should_style_the_current_version_error() {
+    let holder = support::holder_with_scala_default();
+    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
+        .env("CLICOLOR_FORCE", "1")
+        .arg("scala")
+        .arg("current")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(contains(
+            "\u{1b}[1mscala current\u{1b}[0m is not a valid version",
+        ))
+        .stderr(contains(
+            "\u{1b}[36msdk current scala\u{1b}[0m to see the default version",
+        ))
+        .code(1);
+}
+
+#[test]
+#[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
     support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("home"));
 }
