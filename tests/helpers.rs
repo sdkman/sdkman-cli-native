@@ -170,6 +170,35 @@ fn should_build_the_invalid_version_error() {
 }
 
 #[test]
+fn should_reject_current_as_a_version() {
+    let error =
+        require_valid_version("java", "current").expect_err("current is not a valid version");
+    assert!(
+        error.message.contains("java current"),
+        "message was: {}",
+        error.message
+    );
+    assert!(
+        error.message.contains(" is not a valid version"),
+        "message was: {}",
+        error.message
+    );
+    assert_eq!(error.hints.len(), 1, "hints were: {:?}", error.hints);
+    assert!(
+        error.hints[0].contains("sdk current java"),
+        "hint was: {}",
+        error.hints[0]
+    );
+    assert!(
+        error.hints[0].contains(" to see the default version"),
+        "hint was: {}",
+        error.hints[0]
+    );
+    assert!(require_valid_version("java", "Current").is_ok());
+    assert!(require_valid_version("java", "CURRENT").is_ok());
+}
+
+#[test]
 fn should_keep_the_core_rule_on_windows() {
     for name in INVALID_SINGLE_NAMES {
         assert!(!is_windows_single_name(name), "{name:?} must be rejected");

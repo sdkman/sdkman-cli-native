@@ -17,7 +17,8 @@ pub mod helpers {
     use symlink::remove_symlink_dir;
 
     use crate::constants::{
-        CANDIDATES_DIR, CANDIDATES_FILE, DEFAULT_SDKMAN_HOME, SDKMAN_DIR_ENV_VAR, VAR_DIR,
+        CANDIDATES_DIR, CANDIDATES_FILE, CURRENT_DIR, DEFAULT_SDKMAN_HOME, SDKMAN_DIR_ENV_VAR,
+        VAR_DIR,
     };
     use crate::ui::{self, CliError};
 
@@ -131,16 +132,33 @@ pub mod helpers {
         } else {
             is_single_name(version)
         };
-        if is_valid {
-            Ok(())
-        } else {
-            Err(CliError {
-                message: format!(
-                    "{} is not a valid version",
-                    ui::sdk_version(candidate, version)
+        if !is_valid {
+            return Err(invalid_version_error(
+                candidate,
+                version,
+                installed_versions_hint(candidate),
+            ));
+        }
+        if version == CURRENT_DIR {
+            return Err(invalid_version_error(
+                candidate,
+                version,
+                format!(
+                    "run {} to see the default version",
+                    ui::cmd(&format!("sdk current {candidate}"))
                 ),
-                hints: vec![installed_versions_hint(candidate)],
-            })
+            ));
+        }
+        Ok(())
+    }
+
+    fn invalid_version_error(candidate: &str, version: &str, hint: String) -> CliError {
+        CliError {
+            message: format!(
+                "{} is not a valid version",
+                ui::sdk_version(candidate, version)
+            ),
+            hints: vec![hint],
         }
     }
 
