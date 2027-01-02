@@ -564,7 +564,7 @@ fn should_set_a_default_over_a_directory() -> Result<(), Box<dyn std::error::Err
 #[cfg(debug_assertions)]
 mod faults {
     use serial_test::serial;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::{env, fs};
 
     use super::support::{self, TestCandidate, VirtualEnv};
@@ -576,6 +576,69 @@ mod faults {
             .collect();
         names.sort();
         names
+    }
+
+    fn prepare_current(scala_dir: &Path, kind: &str) {
+        let current_path = scala_dir.join("current");
+        match kind {
+            "link" => {}
+            "none" => symlink::remove_symlink_dir(&current_path).unwrap(),
+            other => panic!("unknown kind of current: {other}"),
+        }
+    }
+
+    fn current_state(current_path: &Path) -> (bool, Option<PathBuf>, Option<String>) {
+        (
+            fs::symlink_metadata(current_path).is_ok(),
+            fs::read_link(current_path).ok(),
+            fs::read_to_string(current_path.join("marker")).ok(),
+        )
+    }
+
+    fn assert_failed_default_keeps_current(kind: &str, faults: &str, message: &str) {
+        let sdkman_dir = support::virtual_env(VirtualEnv {
+            cli_version: "0.0.1".to_string(),
+            native_version: "0.0.1".to_string(),
+            candidates: vec![TestCandidate {
+                name: "scala",
+                versions: vec!["0.0.1", "0.0.2"],
+                current_version: "0.0.1",
+            }],
+            config: None,
+        });
+        let tmp_dir = sdkman_dir.path().join("tmp");
+        fs::create_dir_all(&tmp_dir).unwrap();
+        let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+        let current_path = scala_dir.join("current");
+        prepare_current(&scala_dir, kind);
+        let state_before = current_state(&current_path);
+        let names_before = entry_names(&scala_dir);
+
+        env::set_var("SDKMAN_DIR", sdkman_dir.path());
+        let output = support::command(assert_cmd::cargo::cargo_bin!("default"))
+            .env("SDKMAN_DEFAULT_FAULT", faults)
+            .arg("scala")
+            .arg("0.0.2")
+            .assert()
+            .failure()
+            .code(1)
+            .stdout("")
+            .get_output()
+            .clone();
+
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.starts_with(message), "{kind}: {stderr}");
+        assert_eq!(current_state(&current_path), state_before, "{kind}");
+        assert_eq!(entry_names(&scala_dir), names_before, "{kind}");
+        assert!(entry_names(&tmp_dir).is_empty(), "{kind}");
+    }
+
+    #[test]
+    #[serial]
+    fn should_keep_current_when_link_and_copy_fail() {
+        for kind in ["link", "none"] {
+            assert_failed_default_keeps_current(kind, "link,copy", "error: cannot copy ");
+        }
     }
 
     #[test]
