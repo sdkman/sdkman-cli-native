@@ -1,3 +1,4 @@
+use std::env;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -97,33 +98,55 @@ fn replace_current(
     version: &str,
 ) -> Result<bool, CliError> {
     let staged_path = stage_dir.join(version);
-    let copied = symlink_dir(version_path, &staged_path).is_err();
+    let copied = injected_fault("link")
+        .and_then(|()| symlink_dir(version_path, &staged_path))
+        .is_err();
     if copied {
-        copy_items(&[version_path], stage_dir, &CopyOptions::new()).map_err(|error| CliError {
-            message: format!(
-                "cannot copy {} to {}: {}",
-                ui::path(version_path),
-                ui::path(stage_dir),
-                copy_reason(&error)
-            ),
-            hints: vec![],
-        })?;
+        injected_fault("copy")
+            .map_err(|error| os_reason(&error))
+            .and_then(|()| {
+                copy_items(&[version_path], stage_dir, &CopyOptions::new())
+                    .map(|_| ())
+                    .map_err(|error| copy_reason(&error))
+            })
+            .map_err(|reason| CliError {
+                message: format!(
+                    "cannot copy {} to {}: {}",
+                    ui::path(version_path),
+                    ui::path(stage_dir),
+                    reason
+                ),
+                hints: vec![],
+            })?;
     }
 
     if fs::symlink_metadata(current_link_path).is_ok() {
         remove_current_link(current_link_path)?;
     }
 
-    fs::rename(&staged_path, current_link_path).map_err(|error| CliError {
-        message: format!(
-            "cannot move {} to {}: {}",
-            ui::path(&staged_path),
-            ui::path(current_link_path),
-            os_reason(&error)
-        ),
-        hints: vec![],
-    })?;
+    injected_fault("place")
+        .and_then(|()| fs::rename(&staged_path, current_link_path))
+        .map_err(|error| CliError {
+            message: format!(
+                "cannot move {} to {}: {}",
+                ui::path(&staged_path),
+                ui::path(current_link_path),
+                os_reason(&error)
+            ),
+            hints: vec![],
+        })?;
     Ok(copied)
+}
+
+fn injected_fault(step: &str) -> io::Result<()> {
+    let injected = cfg!(debug_assertions)
+        && env::var("SDKMAN_DEFAULT_FAULT")
+            .is_ok_and(|faults| faults.split(',').any(|faulty_step| faulty_step == step));
+    if injected {
+        Err(io::Error::other("injected fault"))
+    } else {
+        Ok(())
+    }
 }
 
 fn copy_reason(error: &fs_extra::error::Error) -> String {
