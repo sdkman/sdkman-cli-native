@@ -203,48 +203,40 @@ fn should_style_the_suggested_spelling() {
         .code(1);
 }
 
-#[test]
-#[serial]
-fn should_style_the_invalid_version_error() {
+fn assert_styles_version_error(version: &str, message: &str, hint: &str) {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
     support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("CLICOLOR_FORCE", "1")
         .arg("scala")
-        .arg("../x")
+        .arg(version)
         .assert()
         .failure()
         .stdout("")
-        .stderr(contains(
-            "\u{1b}[1mscala ../x\u{1b}[0m is not a valid version",
-        ))
-        .stderr(contains(
-            "\u{1b}[36msdk list scala\u{1b}[0m to see installed versions",
-        ))
+        .stderr(contains(message))
+        .stderr(contains(hint))
         .code(1);
 }
 
 #[test]
 #[serial]
-fn should_style_the_current_version_error() {
-    let holder = support::holder_with_scala_default();
-    env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
+fn should_style_the_invalid_version_error() {
+    assert_styles_version_error(
+        "../x",
+        "\u{1b}[1mscala ../x\u{1b}[0m is not a valid version",
+        "\u{1b}[36msdk list scala\u{1b}[0m to see installed versions",
+    );
+}
 
-    support::command(assert_cmd::cargo::cargo_bin!("home"))
-        .env("CLICOLOR_FORCE", "1")
-        .arg("scala")
-        .arg("current")
-        .assert()
-        .failure()
-        .stdout("")
-        .stderr(contains(
-            "\u{1b}[1mscala current\u{1b}[0m is not a valid version",
-        ))
-        .stderr(contains(
-            "\u{1b}[36msdk current scala\u{1b}[0m to see the default version",
-        ))
-        .code(1);
+#[test]
+#[serial]
+fn should_style_the_current_version_error() {
+    assert_styles_version_error(
+        "current",
+        "\u{1b}[1mscala current\u{1b}[0m is not a valid version",
+        "\u{1b}[36msdk current scala\u{1b}[0m to see the default version",
+    );
 }
 
 #[test]
