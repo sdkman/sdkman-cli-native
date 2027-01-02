@@ -582,6 +582,12 @@ mod faults {
         let current_path = scala_dir.join("current");
         match kind {
             "link" => {}
+            "dangling" => fs::remove_dir_all(scala_dir.join("0.0.1")).unwrap(),
+            "copy" => {
+                symlink::remove_symlink_dir(&current_path).unwrap();
+                fs::create_dir(&current_path).unwrap();
+                fs::write(current_path.join("marker"), "old").unwrap();
+            }
             "none" => symlink::remove_symlink_dir(&current_path).unwrap(),
             other => panic!("unknown kind of current: {other}"),
         }
@@ -636,7 +642,7 @@ mod faults {
     #[test]
     #[serial]
     fn should_keep_current_when_link_and_copy_fail() {
-        for kind in ["link", "none"] {
+        for kind in ["link", "dangling", "copy", "none"] {
             assert_failed_default_keeps_current(kind, "link,copy", "error: cannot copy ");
         }
     }
