@@ -215,12 +215,14 @@ fn should_list_installed_versions_in_byte_order() {
     let scala_dir = sdkman_dir.path().join("candidates").join("scala");
     fs::write(scala_dir.join("notes.txt"), "").unwrap();
     symlink_dir(scala_dir.join("0.0.1"), scala_dir.join("my-jdk")).unwrap();
+    fs::create_dir(scala_dir.join("Zulu")).unwrap();
 
     assert_eq!(
         installed_versions(&scala_dir),
         vec![
             "0.0.1".to_string(),
             "0.0.2".to_string(),
+            "Zulu".to_string(),
             "my-jdk".to_string()
         ]
     );
