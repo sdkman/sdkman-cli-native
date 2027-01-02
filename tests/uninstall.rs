@@ -341,6 +341,46 @@ fn should_remove_nothing_for_a_version_in_another_case() {
     }
 }
 
+fn assert_guards_default(link_target: impl FnOnce(&Path) -> PathBuf) {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    let current_link = scala_dir.join("current");
+    symlink::remove_symlink_dir(&current_link).unwrap();
+    symlink::symlink_dir(link_target(&scala_dir), &current_link).unwrap();
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+    let tree_before = tree(sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
+        .arg("scala")
+        .arg("17.0.9-tem")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(
+            "error: scala 17.0.9-tem is the default version\n  \
+hint: run sdk default scala <version> first\n  \
+hint: or run sdk uninstall --force scala 17.0.9-tem\n",
+        )
+        .code(1);
+
+    assert_eq!(tree(sdkman_dir.path()), tree_before);
+}
+
+#[test]
+#[serial]
+fn should_guard_a_default_linked_through_another_path() {
+    assert_guards_default(|_| Path::new("..").join("scala").join("17.0.9-tem"));
+}
+
 #[test]
 #[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {

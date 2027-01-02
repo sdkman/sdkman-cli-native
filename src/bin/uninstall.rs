@@ -49,34 +49,32 @@ fn run(candidate: &str, version: &str, force: bool) -> Result<(), CliError> {
 
     let mut removed_default = false;
     if current_link_path.is_dir() {
-        match fs::read_link(&current_link_path) {
-            Ok(relative_resolved_dir) => {
-                let resolved_link_path = candidate_path.join(relative_resolved_dir);
-                if version_path == resolved_link_path {
-                    if !force {
-                        return Err(CliError {
-                            message: format!(
-                                "{} is the default version",
-                                ui::sdk_version(&candidate, version)
+        let is_default = fs::read_link(&current_link_path)
+            .and_then(|_| same_file::is_same_file(&current_link_path, &version_path));
+        match is_default {
+            Ok(true) => {
+                if !force {
+                    return Err(CliError {
+                        message: format!(
+                            "{} is the default version",
+                            ui::sdk_version(&candidate, version)
+                        ),
+                        hints: vec![
+                            format!(
+                                "run {} first",
+                                ui::cmd(&format!("sdk default {candidate} <version>"))
                             ),
-                            hints: vec![
-                                format!(
-                                    "run {} first",
-                                    ui::cmd(&format!("sdk default {candidate} <version>"))
-                                ),
-                                format!(
-                                    "or run {}",
-                                    ui::cmd(&format!(
-                                        "sdk uninstall --force {candidate} {version}"
-                                    ))
-                                ),
-                            ],
-                        });
-                    }
-                    remove_current_link(&current_link_path)?;
-                    removed_default = true;
+                            format!(
+                                "or run {}",
+                                ui::cmd(&format!("sdk uninstall --force {candidate} {version}"))
+                            ),
+                        ],
+                    });
                 }
+                remove_current_link(&current_link_path)?;
+                removed_default = true;
             }
+            Ok(false) => {}
             Err(error) => {
                 ui::warning(format!(
                     "cannot tell which version is the default version of {}: {}",
