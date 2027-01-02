@@ -1,3 +1,4 @@
+use predicates::prelude::PredicateBooleanExt;
 use serial_test::serial;
 use std::env;
 use std::fs;
@@ -182,6 +183,30 @@ fn should_reject_a_version_that_is_not_a_single_name() {
     support::assert_rejects_invalid_versions(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
 
+#[test]
+#[serial]
+fn should_reject_current_as_a_version() {
+    support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("uninstall"));
+}
+
+#[test]
+#[serial]
+fn should_require_the_exact_spelling() {
+    support::assert_requires_exact_spelling(
+        assert_cmd::cargo::cargo_bin!("uninstall"),
+        "run sdk list scala to see installed versions",
+    );
+}
+
+#[test]
+#[serial]
+#[cfg(target_os = "linux")]
+fn should_suggest_the_first_spelling_in_byte_order() {
+    support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!(
+        "uninstall"
+    ));
+}
+
 fn tree(root: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut pending = vec![root.to_path_buf()];
@@ -199,6 +224,28 @@ fn tree(root: &Path) -> Vec<PathBuf> {
     }
     paths.sort();
     paths
+}
+
+fn assert_removes_nothing(root: &Path, current_link: &Path, version: &str, stderr: &str) {
+    for force in [false, true] {
+        let tree_before = tree(root);
+        let current_before = fs::read_link(current_link).unwrap();
+
+        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
+        command.env("NO_COLOR", "1").arg("scala").arg(version);
+        if force {
+            command.arg("--force");
+        }
+        command
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(stderr.to_string())
+            .code(1);
+
+        assert_eq!(tree(root), tree_before);
+        assert_eq!(fs::read_link(current_link).unwrap(), current_before);
+    }
 }
 
 #[test]
@@ -219,28 +266,151 @@ fn should_remove_nothing_for_a_rejected_version() {
     env::set_var("SDKMAN_DIR", &sdkman_dir);
 
     for version in ["../../../project", "..", "../../.."] {
-        for force in [false, true] {
-            let tree_before = tree(holder.path());
-            let current_before = fs::read_link(&current_link).unwrap();
-
-            let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
-            command.env("NO_COLOR", "1").arg("scala").arg(version);
-            if force {
-                command.arg("--force");
-            }
-            command
-                .assert()
-                .failure()
-                .stdout("")
-                .stderr(format!(
-                    "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
-                ))
-                .code(1);
-
-            assert_eq!(tree(holder.path()), tree_before);
-            assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
-        }
+        assert_removes_nothing(
+            holder.path(),
+            &current_link,
+            version,
+            &format!(
+                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
+            ),
+        );
     }
+}
+
+#[test]
+#[serial]
+fn should_remove_nothing_for_the_version_current() {
+    let holder = support::virtual_env_in_holder(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.2",
+        }],
+        config: None,
+    });
+    let sdkman_dir = holder.path().join(".sdkman");
+    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
+    env::set_var("SDKMAN_DIR", &sdkman_dir);
+
+    assert_removes_nothing(
+        holder.path(),
+        &current_link,
+        "current",
+        "error: scala current is not a valid version\n  hint: run sdk current scala to see the default version\n",
+    );
+}
+
+#[test]
+#[serial]
+fn should_remove_nothing_for_a_version_in_another_case() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    let current_link = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current");
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    assert_removes_nothing(
+        sdkman_dir.path(),
+        &current_link,
+        "17.0.9-TEM",
+        "error: scala 17.0.9-TEM is not installed\n  hint: did you mean scala 17.0.9-tem?\n",
+    );
+}
+
+fn assert_guards_default(link_target: impl FnOnce(&Path) -> PathBuf) {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    let current_link = scala_dir.join("current");
+    symlink::remove_symlink_dir(&current_link).unwrap();
+    symlink::symlink_dir(link_target(&scala_dir), &current_link).unwrap();
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+    let tree_before = tree(sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
+        .arg("scala")
+        .arg("17.0.9-tem")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(
+            "error: scala 17.0.9-tem is the default version\n  \
+hint: run sdk default scala <version> first\n  \
+hint: or run sdk uninstall --force scala 17.0.9-tem\n",
+        )
+        .code(1);
+
+    assert_eq!(tree(sdkman_dir.path()), tree_before);
+}
+
+#[test]
+#[serial]
+fn should_guard_a_default_linked_through_another_path() {
+    assert_guards_default(|_| Path::new("..").join("scala").join("17.0.9-tem"));
+}
+
+#[test]
+#[serial]
+#[cfg(any(target_os = "macos", windows))]
+fn should_guard_a_default_linked_in_another_case() {
+    assert_guards_default(|scala_dir| scala_dir.join("17.0.9-TEM"));
+}
+
+#[test]
+#[serial]
+fn should_warn_when_current_is_a_copy() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "0.0.2"],
+            current_version: "0.0.2",
+        }],
+        config: None,
+    });
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    let current_dir = scala_dir.join("current");
+    symlink::remove_symlink_dir(&current_dir).unwrap();
+    fs::create_dir(&current_dir).unwrap();
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("uninstall"))
+        .arg("scala")
+        .arg("0.0.1")
+        .assert()
+        .success()
+        .stdout("")
+        .stderr(
+            predicates::str::contains(
+                "warning: cannot tell which version is the default version of scala",
+            )
+            .and(predicates::str::contains("✓ Uninstalled scala 0.0.1")),
+        )
+        .code(0);
+
+    assert!(fs::symlink_metadata(scala_dir.join("0.0.1")).is_err());
 }
 
 #[test]

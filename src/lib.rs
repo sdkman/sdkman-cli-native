@@ -17,7 +17,8 @@ pub mod helpers {
     use symlink::remove_symlink_dir;
 
     use crate::constants::{
-        CANDIDATES_DIR, CANDIDATES_FILE, DEFAULT_SDKMAN_HOME, SDKMAN_DIR_ENV_VAR, VAR_DIR,
+        CANDIDATES_DIR, CANDIDATES_FILE, CURRENT_DIR, DEFAULT_SDKMAN_HOME, SDKMAN_DIR_ENV_VAR,
+        VAR_DIR,
     };
     use crate::ui::{self, CliError};
 
@@ -102,19 +103,46 @@ pub mod helpers {
         base_dir: PathBuf,
         candidate: &str,
         version: &str,
+        usual_hint: String,
     ) -> Result<PathBuf, CliError> {
-        let version_path = base_dir.join(CANDIDATES_DIR).join(candidate).join(version);
-        if version_path.exists() && version_path.is_dir() {
-            Ok(version_path)
-        } else {
-            Err(CliError {
-                message: format!("{} is not installed", ui::sdk_version(candidate, version)),
-                hints: vec![format!(
-                    "run {}",
-                    ui::cmd(&format!("sdk install {candidate} {version}"))
-                )],
-            })
+        let candidate_dir = base_dir.join(CANDIDATES_DIR).join(candidate);
+        let installed = installed_versions(&candidate_dir);
+        if installed.iter().any(|name| name == version) {
+            return Ok(candidate_dir.join(version));
         }
+        let lowercase_version = version.to_lowercase();
+        let hint = match installed
+            .iter()
+            .find(|name| name.to_lowercase() == lowercase_version)
+        {
+            Some(spelling) => format!("did you mean {}?", ui::sdk_version(candidate, spelling)),
+            None => usual_hint,
+        };
+        Err(CliError {
+            message: format!("{} is not installed", ui::sdk_version(candidate, version)),
+            hints: vec![hint],
+        })
+    }
+
+    pub fn install_hint(candidate: &str, version: &str) -> String {
+        format!(
+            "run {}",
+            ui::cmd(&format!("sdk install {candidate} {version}"))
+        )
+    }
+
+    pub fn installed_versions(candidate_dir: &Path) -> Vec<String> {
+        let Ok(entries) = fs::read_dir(candidate_dir) else {
+            return Vec::new();
+        };
+        let mut versions: Vec<String> = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_dir())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name != CURRENT_DIR)
+            .collect();
+        versions.sort();
+        versions
     }
 
     pub fn is_single_name(name: &str) -> bool {
@@ -131,16 +159,33 @@ pub mod helpers {
         } else {
             is_single_name(version)
         };
-        if is_valid {
-            Ok(())
-        } else {
-            Err(CliError {
-                message: format!(
-                    "{} is not a valid version",
-                    ui::sdk_version(candidate, version)
+        if !is_valid {
+            return Err(invalid_version_error(
+                candidate,
+                version,
+                installed_versions_hint(candidate),
+            ));
+        }
+        if version == CURRENT_DIR {
+            return Err(invalid_version_error(
+                candidate,
+                version,
+                format!(
+                    "run {} to see the default version",
+                    ui::cmd(&format!("sdk current {candidate}"))
                 ),
-                hints: vec![installed_versions_hint(candidate)],
-            })
+            ));
+        }
+        Ok(())
+    }
+
+    fn invalid_version_error(candidate: &str, version: &str, hint: String) -> CliError {
+        CliError {
+            message: format!(
+                "{} is not a valid version",
+                ui::sdk_version(candidate, version)
+            ),
+            hints: vec![hint],
         }
     }
 

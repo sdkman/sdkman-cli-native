@@ -157,24 +157,86 @@ fn should_reject_a_version_that_is_not_a_single_name() {
 
 #[test]
 #[serial]
-fn should_style_the_invalid_version_error() {
+fn should_reject_current_as_a_version() {
+    support::assert_rejects_current(assert_cmd::cargo::cargo_bin!("home"));
+}
+
+#[test]
+#[serial]
+fn should_require_the_exact_spelling() {
+    support::assert_requires_exact_spelling(
+        assert_cmd::cargo::cargo_bin!("home"),
+        "run sdk install scala CURRENT",
+    );
+}
+
+#[test]
+#[serial]
+#[cfg(target_os = "linux")]
+fn should_suggest_the_first_spelling_in_byte_order() {
+    support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!("home"));
+}
+
+#[test]
+#[serial]
+fn should_style_the_suggested_spelling() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
+        .env("CLICOLOR_FORCE", "1")
+        .arg("scala")
+        .arg("17.0.9-TEM")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(contains("did you mean \u{1b}[1mscala 17.0.9-tem\u{1b}[0m?"))
+        .code(1);
+}
+
+fn assert_styles_version_error(version: &str, message: &str, hint: &str) {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));
 
     support::command(assert_cmd::cargo::cargo_bin!("home"))
         .env("CLICOLOR_FORCE", "1")
         .arg("scala")
-        .arg("../x")
+        .arg(version)
         .assert()
         .failure()
         .stdout("")
-        .stderr(contains(
-            "\u{1b}[1mscala ../x\u{1b}[0m is not a valid version",
-        ))
-        .stderr(contains(
-            "\u{1b}[36msdk list scala\u{1b}[0m to see installed versions",
-        ))
+        .stderr(contains(message))
+        .stderr(contains(hint))
         .code(1);
+}
+
+#[test]
+#[serial]
+fn should_style_the_invalid_version_error() {
+    assert_styles_version_error(
+        "../x",
+        "\u{1b}[1mscala ../x\u{1b}[0m is not a valid version",
+        "\u{1b}[36msdk list scala\u{1b}[0m to see installed versions",
+    );
+}
+
+#[test]
+#[serial]
+fn should_style_the_current_version_error() {
+    assert_styles_version_error(
+        "current",
+        "\u{1b}[1mscala current\u{1b}[0m is not a valid version",
+        "\u{1b}[36msdk current scala\u{1b}[0m to see the default version",
+    );
 }
 
 #[test]
