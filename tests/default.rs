@@ -560,3 +560,67 @@ fn should_set_a_default_over_a_directory() -> Result<(), Box<dyn std::error::Err
 
     Ok(())
 }
+
+#[cfg(debug_assertions)]
+mod faults {
+    use serial_test::serial;
+    use std::path::Path;
+    use std::{env, fs};
+
+    use super::support::{self, TestCandidate, VirtualEnv};
+
+    fn entry_names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    #[serial]
+    fn should_copy_when_the_link_fails() -> Result<(), Box<dyn std::error::Error>> {
+        let sdkman_dir = support::virtual_env(VirtualEnv {
+            cli_version: "0.0.1".to_string(),
+            native_version: "0.0.1".to_string(),
+            candidates: vec![TestCandidate {
+                name: "scala",
+                versions: vec!["0.0.1", "0.0.2"],
+                current_version: "0.0.1",
+            }],
+            config: None,
+        });
+        let tmp_dir = sdkman_dir.path().join("tmp");
+        support::write_file(
+            sdkman_dir.path(),
+            Path::new("tmp/0.0.2/bin"),
+            "scala",
+            "stale".to_string(),
+        );
+        let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+        let current_path = scala_dir.join("current");
+
+        env::set_var("SDKMAN_DIR", sdkman_dir.path());
+        support::command(assert_cmd::cargo::cargo_bin!("default"))
+            .env("SDKMAN_DEFAULT_FAULT", "link")
+            .arg("scala")
+            .arg("0.0.2")
+            .assert()
+            .success()
+            .code(0)
+            .stdout("")
+            .stderr(
+                "✓ Set scala 0.0.2 as the default version\n\
+                 warning: cannot create a symlink here, so SDKMAN! copied scala 0.0.2 instead\n",
+            );
+
+        assert!(fs::symlink_metadata(&current_path)?.is_dir());
+        let content = fs::read_to_string(current_path.join("bin").join("scala"))?;
+        assert!(content.contains("Running scala 0.0.2"), "{content}");
+        assert_eq!(entry_names(&tmp_dir), ["0.0.2"]);
+        assert_eq!(entry_names(&scala_dir), ["0.0.1", "0.0.2", "current"]);
+
+        Ok(())
+    }
+}
