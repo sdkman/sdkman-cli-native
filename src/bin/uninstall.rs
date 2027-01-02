@@ -40,11 +40,12 @@ fn run(candidate: &str, version: &str, force: bool) -> Result<(), CliError> {
     require_valid_version(&candidate, version)?;
 
     let candidate_path = sdkman_dir.join(CANDIDATES_DIR).join(&candidate);
-    let version_path =
-        require_version_path(sdkman_dir, &candidate, version).map_err(|mut error| {
-            error.hints = vec![installed_versions_hint(&candidate)];
-            error
-        })?;
+    let version_path = require_version_path(
+        sdkman_dir,
+        &candidate,
+        version,
+        installed_versions_hint(&candidate),
+    )?;
     let current_link_path = candidate_path.join(CURRENT_DIR);
 
     let mut removed_default = false;

@@ -103,22 +103,32 @@ pub mod helpers {
         base_dir: PathBuf,
         candidate: &str,
         version: &str,
+        usual_hint: String,
     ) -> Result<PathBuf, CliError> {
         let candidate_dir = base_dir.join(CANDIDATES_DIR).join(candidate);
-        if installed_versions(&candidate_dir)
-            .iter()
-            .any(|installed| installed == version)
-        {
-            Ok(candidate_dir.join(version))
-        } else {
-            Err(CliError {
-                message: format!("{} is not installed", ui::sdk_version(candidate, version)),
-                hints: vec![format!(
-                    "run {}",
-                    ui::cmd(&format!("sdk install {candidate} {version}"))
-                )],
-            })
+        let installed = installed_versions(&candidate_dir);
+        if installed.iter().any(|name| name == version) {
+            return Ok(candidate_dir.join(version));
         }
+        let lowercase_version = version.to_lowercase();
+        let hint = match installed
+            .iter()
+            .find(|name| name.to_lowercase() == lowercase_version)
+        {
+            Some(spelling) => format!("did you mean {}?", ui::sdk_version(candidate, spelling)),
+            None => usual_hint,
+        };
+        Err(CliError {
+            message: format!("{} is not installed", ui::sdk_version(candidate, version)),
+            hints: vec![hint],
+        })
+    }
+
+    pub fn install_hint(candidate: &str, version: &str) -> String {
+        format!(
+            "run {}",
+            ui::cmd(&format!("sdk install {candidate} {version}"))
+        )
     }
 
     pub fn installed_versions(candidate_dir: &Path) -> Vec<String> {

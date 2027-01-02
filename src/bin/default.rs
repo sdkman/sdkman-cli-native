@@ -9,8 +9,8 @@ use symlink::symlink_dir;
 use sdkman_cli_native::cli;
 use sdkman_cli_native::constants::{CANDIDATES_DIR, CURRENT_DIR, TMP_DIR};
 use sdkman_cli_native::helpers::{
-    infer_sdkman_dir, known_candidates, os_reason, remove_current_link, require_candidate,
-    require_valid_version, require_version_path,
+    infer_sdkman_dir, install_hint, known_candidates, os_reason, remove_current_link,
+    require_candidate, require_valid_version, require_version_path,
 };
 use sdkman_cli_native::ui::{self, CliError};
 
@@ -41,7 +41,12 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
     let all_candidates = known_candidates(sdkman_dir.clone())?;
     let candidate = require_candidate(&all_candidates, candidate)?;
     require_valid_version(&candidate, version)?;
-    let version_path = require_version_path(sdkman_dir.clone(), &candidate, version)?;
+    let version_path = require_version_path(
+        sdkman_dir.clone(),
+        &candidate,
+        version,
+        install_hint(&candidate, version),
+    )?;
 
     let tmp_dir = sdkman_dir.join(TMP_DIR);
     let current_link_path = sdkman_dir

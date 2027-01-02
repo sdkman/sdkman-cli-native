@@ -1,8 +1,8 @@
 #[cfg(test)]
 use crate::support::TestCandidate;
 use sdkman_cli_native::helpers::{
-    closest_candidate, installed_versions, is_single_name, is_windows_single_name,
-    known_candidates, require_candidate, require_valid_version,
+    closest_candidate, install_hint, installed_versions, is_single_name, is_windows_single_name,
+    known_candidates, require_candidate, require_valid_version, require_version_path,
 };
 use serial_test::serial;
 use std::fs;
@@ -224,6 +224,40 @@ fn should_list_installed_versions_in_byte_order() {
             "my-jdk".to_string()
         ]
     );
+}
+
+#[test]
+fn should_suggest_the_spelling_in_another_case() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    let base_dir = sdkman_dir.path().to_path_buf();
+
+    let error = require_version_path(
+        base_dir.clone(),
+        "scala",
+        "17.0.9-TEM",
+        install_hint("scala", "17.0.9-TEM"),
+    )
+    .expect_err("17.0.9-TEM is not installed");
+    assert_eq!(error.hints.len(), 1, "hints were: {:?}", error.hints);
+    assert!(
+        error.hints[0].contains("did you mean") && error.hints[0].contains("scala 17.0.9-tem"),
+        "hint was: {}",
+        error.hints[0]
+    );
+
+    let usual_hint = install_hint("scala", "0.0.9");
+    let error = require_version_path(base_dir, "scala", "0.0.9", usual_hint.clone())
+        .expect_err("0.0.9 is not installed");
+    assert_eq!(error.hints, vec![usual_hint]);
 }
 
 #[test]
