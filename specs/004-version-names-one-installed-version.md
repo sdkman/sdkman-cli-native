@@ -103,6 +103,29 @@ Today the three commands check a version in this order (003 R6):
 - **R6 is about the end state.** How `default` keeps the previous default version is left to the implementation, for example by building the new link or copy in `tmp` first and moving it into place. What matters is that no failure leaves the SDK with a different or missing default version.
 - **Help snapshots.** No help page changes, so no `.snap` file changes. A `.snap.new` file is a failure.
 
+## Planning Decisions
+
+Decisions made while planning the work. Each one settles a point that the requirements leave open.
+
+- **P1. Fault seam for the R6 and R7 tests.** Assumption: no state of the file system makes a link fail while a copy works, on Linux, macOS and Windows alike, without root. `default` therefore has a seam for tests. In a debug build only (`cfg!(debug_assertions)`), it reads the environment variable `SDKMAN_DEFAULT_FAULT`, a comma-separated list of the steps that must fail:
+  - `link`: create the new link
+  - `copy`: copy the version
+  - `aside`: move the old `current` aside
+  - `place`: move the new link or copy into place
+
+  A step named there is not attempted and fails with the reason `injected fault`. A release build never reads the variable. The tests that set it are in `tests/default.rs` and are compiled only in a debug build, which is what `cargo test` uses in the verification gate and in the pull request workflow.
+- **P2. Steps of the change in `default`.** After the R9 checks, `default`:
+  1. creates a directory named `default-<process id>-<nanoseconds since the epoch>` in `tmp`, and `tmp` with it when missing. If this fails, the error is `error: cannot create <directory>: <os reason>`, with no hint.
+  2. builds the new link in that directory, or the copy when the link fails.
+  3. moves the old `current`, if there is one, into that directory.
+  4. moves the new link or copy to `candidates/<sdk>/current`.
+  5. moves the old `current` back if step 4 failed.
+  6. removes the directory, whatever happened before.
+
+  A failed copy is reported as `cannot copy <source> to <target>: <os reason>` and a failed move as `cannot move <source> to <target>: <os reason>`, as today. Assumption: a second failure, in step 5, is outside R6. The directory is still removed then, so `tmp` stays clean.
+- **P3. File identity (R11).** `uninstall` compares identity with the `same-file` crate, because the standard library has no stable file identity on Windows. If the identity cannot be read, `uninstall` prints the existing `cannot tell which version is the default version` warning and continues, as it does for a `current` that is a copy.
+- **P4. "Differs only in case" (R4).** Two names differ only in case when they are not equal, and are equal after `str::to_lowercase`.
+
 ## Testing Considerations
 
 **Framework:** the integration tests in `tests/home.rs`, `tests/default.rs` and `tests/uninstall.rs`, built on `tests/support`, and `tests/helpers.rs` for shared helpers. Tests follow the pattern of spec 003: `#[serial]`, `SDKMAN_DIR` set per test, plain-text assertions. Every command is started with `support::command`, which clears the colour variables the shell may export (`CLICOLOR_FORCE`, `NO_COLOR`, `CLICOLOR`). A test that checks colour sets the ones it needs on the result.
@@ -113,8 +136,9 @@ The pull request workflow runs on Linux, macOS and Windows. The case tests must 
 - **R2 and R3**, for each command: with `17.0.9-tem` installed, `17.0.9-TEM` gives "is not installed". `uninstall` and `uninstall --force` with `17.0.9-TEM`, where `17.0.9-tem` is the default version, remove nothing and leave `current` unchanged. `CURRENT` gives "is not installed" with the command's usual hint.
 - **R4**, for each command: the `did you mean` hint for a version that differs only in case. The usual hint when no version matches apart from case. On Linux only (`#[cfg(target_os = "linux")]`), with `17.0.9-Tem` and `17.0.9-tem` both installed, `17.0.9-TEM` suggests `17.0.9-Tem`.
 - **R5**: a local version still works in all three commands. The existing 003 tests cover this and must stay green.
-- **R6 and R7**: make both the link and the copy fail, once with an existing `current` link, once with a dangling one, once with a copied directory and once with none. Each time, `default` exits `1` and `current` is as it was. Create `tmp` in the fixture first, and assert it holds no entry afterwards. Also cover a copy that succeeds but cannot be moved into place. Finding a way to make the link and copy fail without root is part of the work.
+- **R6 and R7**: make both the link and the copy fail, once with an existing `current` link, once with a dangling one, once with a copied directory and once with none. Each time, `default` exits `1` and `current` is as it was. Create `tmp` in the fixture first, and assert it holds no entry afterwards. Also cover a copy that succeeds but cannot be moved into place. Finding a way to make the link and copy fail without root is part of the work. P1 records the way.
 - **R7**: start with a stale `tmp/<version>` in the fixture and force the copy fallback. `default` still succeeds, and nothing it created remains in `tmp` or in `candidates/<sdk>/`. With no `tmp` at all, `default` with a valid version still succeeds with today's output.
+- **P2**: with a file at `tmp`, which no platform can turn into a directory, `default` with a valid version exits `1` with an error that starts `error: cannot create`, prints no hint, and leaves `current` and the file as they were.
 - **R8**: the existing `default` tests stay green unchanged.
 - **R9**: an invalid SDK with `current` reports the unknown SDK. `a/` still gets the 003 error, not the R1 error.
 - **R11**: on macOS and Windows, with `current` linked to `<SDKMAN_DIR>/candidates/java/17.0.9-TEM` and `17.0.9-tem` installed, `uninstall java 17.0.9-tem` without `--force` gives "is the default version" and removes nothing.
