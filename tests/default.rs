@@ -280,9 +280,7 @@ fn should_suggest_the_first_spelling_in_byte_order() {
     support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!("default"));
 }
 
-#[test]
-#[serial]
-fn should_keep_the_default_link_for_a_rejected_version() {
+fn assert_keeps_default_link(version: &str) {
     let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
@@ -293,7 +291,7 @@ fn should_keep_the_default_link_for_a_rejected_version() {
     env::set_var("SDKMAN_DIR", &sdkman_dir);
     support::command(assert_cmd::cargo::cargo_bin!("default"))
         .arg("scala")
-        .arg("../../../project")
+        .arg(version)
         .assert()
         .failure()
         .code(1);
@@ -304,24 +302,14 @@ fn should_keep_the_default_link_for_a_rejected_version() {
 
 #[test]
 #[serial]
+fn should_keep_the_default_link_for_a_rejected_version() {
+    assert_keeps_default_link("../../../project");
+}
+
+#[test]
+#[serial]
 fn should_write_nothing_for_the_version_current() {
-    let holder = support::holder_with_scala_default();
-    let sdkman_dir = holder.path().join(".sdkman");
-    let current_link = sdkman_dir.join("candidates").join("scala").join("current");
-    let recorded_target = fs::read_link(&current_link).unwrap();
-    let tmp_dir = sdkman_dir.join("tmp");
-    fs::create_dir_all(&tmp_dir).unwrap();
-
-    env::set_var("SDKMAN_DIR", &sdkman_dir);
-    support::command(assert_cmd::cargo::cargo_bin!("default"))
-        .arg("scala")
-        .arg("current")
-        .assert()
-        .failure()
-        .code(1);
-
-    assert_eq!(fs::read_link(&current_link).unwrap(), recorded_target);
-    assert_eq!(fs::read_dir(&tmp_dir).unwrap().count(), 0);
+    assert_keeps_default_link("current");
 }
 
 #[test]
