@@ -748,6 +748,12 @@ mod faults {
 
     #[test]
     #[serial]
+    fn should_keep_current_when_the_link_cannot_be_moved_into_place() {
+        assert_keeps_current_when_not_placed("place");
+    }
+
+    #[test]
+    #[serial]
     fn should_keep_current_when_it_cannot_be_moved_aside() {
         for kind in ["link", "dangling", "copy"] {
             let (stderr, sdkman_dir) =
