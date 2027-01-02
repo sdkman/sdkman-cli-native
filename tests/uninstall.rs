@@ -300,6 +300,49 @@ fn should_remove_nothing_for_the_version_current() {
 
 #[test]
 #[serial]
+fn should_remove_nothing_for_a_version_in_another_case() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.1", "17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    let current_link = sdkman_dir
+        .path()
+        .join("candidates")
+        .join("scala")
+        .join("current");
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    for force in [false, true] {
+        let tree_before = tree(sdkman_dir.path());
+        let current_before = fs::read_link(&current_link).unwrap();
+
+        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
+        command.env("NO_COLOR", "1").arg("scala").arg("17.0.9-TEM");
+        if force {
+            command.arg("--force");
+        }
+        command
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(predicates::str::starts_with(
+                "error: scala 17.0.9-TEM is not installed\n",
+            ))
+            .code(1);
+
+        assert_eq!(tree(sdkman_dir.path()), tree_before);
+        assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
+    }
+}
+
+#[test]
+#[serial]
 fn should_report_an_unknown_sdk_before_an_invalid_version() {
     support::assert_reports_unknown_sdk_first(assert_cmd::cargo::cargo_bin!("uninstall"));
 }
