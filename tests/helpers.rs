@@ -1,11 +1,13 @@
 #[cfg(test)]
 use crate::support::TestCandidate;
 use sdkman_cli_native::helpers::{
-    closest_candidate, is_single_name, is_windows_single_name, known_candidates, require_candidate,
-    require_valid_version,
+    closest_candidate, installed_versions, is_single_name, is_windows_single_name,
+    known_candidates, require_candidate, require_valid_version,
 };
 use serial_test::serial;
+use std::fs;
 use support::{prepare_sdkman_dir, VirtualEnv};
+use symlink::symlink_dir;
 
 mod support;
 
@@ -196,6 +198,32 @@ fn should_reject_current_as_a_version() {
     );
     assert!(require_valid_version("java", "Current").is_ok());
     assert!(require_valid_version("java", "CURRENT").is_ok());
+}
+
+#[test]
+fn should_list_installed_versions_in_byte_order() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["0.0.2", "0.0.1"],
+            current_version: "0.0.1",
+        }],
+        config: None,
+    });
+    let scala_dir = sdkman_dir.path().join("candidates").join("scala");
+    fs::write(scala_dir.join("notes.txt"), "").unwrap();
+    symlink_dir(scala_dir.join("0.0.1"), scala_dir.join("my-jdk")).unwrap();
+
+    assert_eq!(
+        installed_versions(&scala_dir),
+        vec![
+            "0.0.1".to_string(),
+            "0.0.2".to_string(),
+            "my-jdk".to_string()
+        ]
+    );
 }
 
 #[test]

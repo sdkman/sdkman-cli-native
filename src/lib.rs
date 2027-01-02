@@ -104,9 +104,12 @@ pub mod helpers {
         candidate: &str,
         version: &str,
     ) -> Result<PathBuf, CliError> {
-        let version_path = base_dir.join(CANDIDATES_DIR).join(candidate).join(version);
-        if version_path.exists() && version_path.is_dir() {
-            Ok(version_path)
+        let candidate_dir = base_dir.join(CANDIDATES_DIR).join(candidate);
+        if installed_versions(&candidate_dir)
+            .iter()
+            .any(|installed| installed == version)
+        {
+            Ok(candidate_dir.join(version))
         } else {
             Err(CliError {
                 message: format!("{} is not installed", ui::sdk_version(candidate, version)),
@@ -116,6 +119,20 @@ pub mod helpers {
                 )],
             })
         }
+    }
+
+    pub fn installed_versions(candidate_dir: &Path) -> Vec<String> {
+        let Ok(entries) = fs::read_dir(candidate_dir) else {
+            return Vec::new();
+        };
+        let mut versions: Vec<String> = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_dir())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name != CURRENT_DIR)
+            .collect();
+        versions.sort();
+        versions
     }
 
     pub fn is_single_name(name: &str) -> bool {
