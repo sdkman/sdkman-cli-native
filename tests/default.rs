@@ -603,6 +603,7 @@ mod faults {
     use serial_test::serial;
     use std::path::{Path, PathBuf};
     use std::{env, fs};
+    use tempfile::TempDir;
 
     use super::support::{self, TestCandidate, VirtualEnv};
 
@@ -638,7 +639,7 @@ mod faults {
         )
     }
 
-    fn assert_failed_default_keeps_current(kind: &str, faults: &str, message: &str) {
+    fn fault_env(kind: &str) -> TempDir {
         let sdkman_dir = support::virtual_env(VirtualEnv {
             cli_version: "0.0.1".to_string(),
             native_version: "0.0.1".to_string(),
@@ -649,11 +650,16 @@ mod faults {
             }],
             config: None,
         });
+        fs::create_dir_all(sdkman_dir.path().join("tmp")).unwrap();
+        prepare_current(&sdkman_dir.path().join("candidates").join("scala"), kind);
+        sdkman_dir
+    }
+
+    fn assert_failed_default_keeps_current(kind: &str, faults: &str, message: &str) {
+        let sdkman_dir = fault_env(kind);
         let tmp_dir = sdkman_dir.path().join("tmp");
-        fs::create_dir_all(&tmp_dir).unwrap();
         let scala_dir = sdkman_dir.path().join("candidates").join("scala");
         let current_path = scala_dir.join("current");
-        prepare_current(&scala_dir, kind);
         let state_before = current_state(&current_path);
         let names_before = entry_names(&scala_dir);
 
