@@ -198,6 +198,15 @@ fn should_require_the_exact_spelling() {
     );
 }
 
+#[test]
+#[serial]
+#[cfg(target_os = "linux")]
+fn should_suggest_the_first_spelling_in_byte_order() {
+    support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!(
+        "uninstall"
+    ));
+}
+
 fn tree(root: &Path) -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut pending = vec![root.to_path_buf()];

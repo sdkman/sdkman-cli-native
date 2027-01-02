@@ -148,6 +148,13 @@ fn should_require_the_exact_spelling() {
 
 #[test]
 #[serial]
+#[cfg(target_os = "linux")]
+fn should_suggest_the_first_spelling_in_byte_order() {
+    support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!("default"));
+}
+
+#[test]
+#[serial]
 fn should_keep_the_default_link_for_a_rejected_version() {
     let holder = support::holder_with_scala_default();
     let sdkman_dir = holder.path().join(".sdkman");

@@ -172,6 +172,39 @@ fn should_require_the_exact_spelling() {
 
 #[test]
 #[serial]
+#[cfg(target_os = "linux")]
+fn should_suggest_the_first_spelling_in_byte_order() {
+    support::assert_suggests_first_spelling_in_byte_order(assert_cmd::cargo::cargo_bin!("home"));
+}
+
+#[test]
+#[serial]
+fn should_style_the_suggested_spelling() {
+    let sdkman_dir = support::virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["17.0.9-tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    support::command(assert_cmd::cargo::cargo_bin!("home"))
+        .env("CLICOLOR_FORCE", "1")
+        .arg("scala")
+        .arg("17.0.9-TEM")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(contains("did you mean \u{1b}[1mscala 17.0.9-tem\u{1b}[0m?"))
+        .code(1);
+}
+
+#[test]
+#[serial]
 fn should_style_the_invalid_version_error() {
     let holder = support::holder_with_scala_default();
     env::set_var("SDKMAN_DIR", holder.path().join(".sdkman"));

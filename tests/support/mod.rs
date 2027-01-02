@@ -1,4 +1,4 @@
-use predicates::str::starts_with;
+use predicates::str::ends_with;
 use std::env;
 use std::fs::{self, create_dir_all, File};
 use std::io::Write;
@@ -145,7 +145,9 @@ pub fn assert_requires_exact_spelling(binary: &Path, usual_hint: &str) {
         .assert()
         .failure()
         .stdout("")
-        .stderr(starts_with("error: scala 17.0.9-TEM is not installed\n"))
+        .stderr(
+            "error: scala 17.0.9-TEM is not installed\n  hint: did you mean scala 17.0.9-tem?\n",
+        )
         .code(1);
 
     command(binary)
@@ -158,6 +160,31 @@ pub fn assert_requires_exact_spelling(binary: &Path, usual_hint: &str) {
         .stderr(format!(
             "error: scala CURRENT is not installed\n  hint: {usual_hint}\n"
         ))
+        .code(1);
+}
+
+#[allow(dead_code)]
+pub fn assert_suggests_first_spelling_in_byte_order(binary: &Path) {
+    let sdkman_dir = virtual_env(VirtualEnv {
+        cli_version: "0.0.1".to_string(),
+        native_version: "0.0.1".to_string(),
+        candidates: vec![TestCandidate {
+            name: "scala",
+            versions: vec!["17.0.9-tem", "17.0.9-Tem"],
+            current_version: "17.0.9-tem",
+        }],
+        config: None,
+    });
+    env::set_var("SDKMAN_DIR", sdkman_dir.path());
+
+    command(binary)
+        .env("NO_COLOR", "1")
+        .arg("scala")
+        .arg("17.0.9-TEM")
+        .assert()
+        .failure()
+        .stdout("")
+        .stderr(ends_with("  hint: did you mean scala 17.0.9-Tem?\n"))
         .code(1);
 }
 
