@@ -12,8 +12,8 @@ use symlink::symlink_dir;
 use sdkman_cli_native::cli;
 use sdkman_cli_native::constants::{CANDIDATES_DIR, CURRENT_DIR, TMP_DIR};
 use sdkman_cli_native::helpers::{
-    infer_sdkman_dir, install_hint, known_candidates, os_reason, remove_current_link,
-    require_candidate, require_valid_version, require_version_path,
+    infer_sdkman_dir, install_hint, known_candidates, os_reason, require_candidate,
+    require_valid_version, require_version_path,
 };
 use sdkman_cli_native::ui::{self, CliError};
 
@@ -120,22 +120,35 @@ fn replace_current(
             })?;
     }
 
-    if fs::symlink_metadata(current_link_path).is_ok() {
-        remove_current_link(current_link_path)?;
+    let aside_path = stage_dir.join(CURRENT_DIR);
+    let has_current = fs::symlink_metadata(current_link_path).is_ok();
+    if has_current {
+        injected_fault("aside")
+            .and_then(|()| fs::rename(current_link_path, &aside_path))
+            .map_err(|error| cannot_move(current_link_path, &aside_path, &error))?;
     }
 
-    injected_fault("place")
-        .and_then(|()| fs::rename(&staged_path, current_link_path))
-        .map_err(|error| CliError {
-            message: format!(
-                "cannot move {} to {}: {}",
-                ui::path(&staged_path),
-                ui::path(current_link_path),
-                os_reason(&error)
-            ),
-            hints: vec![],
-        })?;
+    if let Err(error) =
+        injected_fault("place").and_then(|()| fs::rename(&staged_path, current_link_path))
+    {
+        if has_current {
+            let _ = fs::rename(&aside_path, current_link_path);
+        }
+        return Err(cannot_move(&staged_path, current_link_path, &error));
+    }
     Ok(copied)
+}
+
+fn cannot_move(source: &Path, target: &Path, error: &io::Error) -> CliError {
+    CliError {
+        message: format!(
+            "cannot move {} to {}: {}",
+            ui::path(source),
+            ui::path(target),
+            os_reason(error)
+        ),
+        hints: vec![],
+    }
 }
 
 fn injected_fault(step: &str) -> io::Result<()> {

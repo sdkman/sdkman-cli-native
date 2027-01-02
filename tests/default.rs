@@ -686,6 +686,22 @@ mod faults {
 
     #[test]
     #[serial]
+    fn should_keep_current_when_the_copy_cannot_be_moved_into_place() {
+        for kind in ["link", "dangling", "copy", "none"] {
+            assert_failed_default_keeps_current(kind, "link,place", "error: cannot move ");
+        }
+    }
+
+    #[test]
+    #[serial]
+    fn should_keep_current_when_it_cannot_be_moved_aside() {
+        for kind in ["link", "dangling", "copy"] {
+            assert_failed_default_keeps_current(kind, "aside", "error: cannot move ");
+        }
+    }
+
+    #[test]
+    #[serial]
     fn should_copy_when_the_link_fails() -> Result<(), Box<dyn std::error::Error>> {
         let sdkman_dir = support::virtual_env(VirtualEnv {
             cli_version: "0.0.1".to_string(),
