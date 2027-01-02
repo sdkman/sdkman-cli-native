@@ -727,12 +727,10 @@ mod faults {
         }
     }
 
-    #[test]
-    #[serial]
-    fn should_keep_current_when_the_copy_cannot_be_moved_into_place() {
+    fn assert_keeps_current_when_not_placed(faults: &str) {
         for kind in ["link", "dangling", "copy", "none"] {
             let (stderr, sdkman_dir) =
-                assert_failed_default_keeps_current(kind, "link,place", "error: cannot move ");
+                assert_failed_default_keeps_current(kind, faults, "error: cannot move ");
             assert_names_stage_dir(
                 &stderr,
                 &sdkman_dir,
@@ -740,6 +738,12 @@ mod faults {
                 "/0.0.2 to {scala}/current: injected fault",
             );
         }
+    }
+
+    #[test]
+    #[serial]
+    fn should_keep_current_when_the_copy_cannot_be_moved_into_place() {
+        assert_keeps_current_when_not_placed("link,place");
     }
 
     #[test]
