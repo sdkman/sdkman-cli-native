@@ -22,7 +22,7 @@ This spec makes a version name exactly one installed version, and makes a failed
 
 ## Context
 
-An SDK's folder, `$SDKMAN_DIR/candidates/<sdk>/`, holds one entry per installed version and the entry `current`. `current` is a link to the default version. Where the system cannot create a link, as on some Windows machines, `current` is a copy of the default version's directory instead. `sdk current <sdk>` shows the default version.
+An SDK's folder, `$SDKMAN_DIR/candidates/<sdk>/`, holds one entry per installed version and the entry `current`. `current` is a link to the default version. Where the system cannot create a link, as on some Windows machines, `current` is a copy of the default version's directory instead. `sdk current <sdk>` shows the default version when `current` is a link, and prints `current` when it is a copy.
 
 The file systems that macOS and Windows use by default ignore case. There, `candidates/java/17.0.9-TEM` opens the directory `17.0.9-tem`. On Linux it names nothing.
 
@@ -38,7 +38,7 @@ Today the three commands check a version in this order (003 R6):
 **Out of scope for this spec:**
 - **`sdk current`** and every other command. Only `home`, `default` and `uninstall` change.
 - **A failed `uninstall`.** Removing a directory cannot be undone halfway. An `uninstall` that fails part way keeps today's behaviour.
-- **`current` as a copy.** When `current` is a copy rather than a link, `uninstall` cannot tell which version is the default version and warns, as it does today.
+- **`current` as a copy.** When `current` is a copy rather than a link, `uninstall` cannot tell which version is the default version and warns, as it does today. The R1 hint then leads to `sdk current`, which prints `current`. A later spec fixes `sdk current`.
 - **Versions that differ only in Unicode normalisation.** Versions are ASCII in practice.
 - **Tests and dependencies.** Test clean-up and unused dependencies are handled separately.
 - **Help text.** No help page changes.
@@ -64,16 +64,16 @@ Today the three commands check a version in this order (003 R6):
 
   ```
   error: java 17.0.9-TEM is not installed
-    hint: did you mean 17.0.9-tem?
+    hint: did you mean java 17.0.9-tem?
   ```
 
-  The suggested version is bold, as a version is in every other message. `current` is never suggested. If more than one version differs only in case, which can happen on Linux, the first in byte order is suggested. When no version matches apart from case, each command keeps its hint from today.
+  The SDK and the suggested version are bold together, as in every other message. `current` is never suggested. If more than one version differs only in case, which can happen on Linux, the first in byte order is suggested. When no version matches apart from case, each command keeps its hint from today.
 - **R5. Local versions.** A local version is an entry in `candidates/<sdk>/` that links to a directory elsewhere. R3 applies to the entry's name, not to its target, so local versions keep working as in 003 R4.
 
 ### A failed `default` keeps the previous default
 
 - **R6. Previous default kept.** When `sdk default` cannot make the new version the default version, it prints its error, exits `1`, and leaves `candidates/<sdk>/current` exactly as it was before the command ran: the same link with the same target, the same copied directory, a link whose target is gone (003 R9), or still absent. This covers every way the change can fail: the link cannot be created, the copy fails, or the copy cannot be moved into place.
-- **R7. Nothing left in `tmp`.** After a failed `sdk default`, `$SDKMAN_DIR/tmp` holds nothing that the command put there.
+- **R7. Nothing left behind.** After a failed `sdk default`, nothing the command created remains, in `tmp` or in `candidates/<sdk>/`. Staged entries use names unique to each run, so nothing an earlier run left behind can make `default` fail.
 - **R8. Success unchanged.** When `sdk default` succeeds, its output and result are as today: a link where the system allows one, otherwise a copy with the existing warning. 003 R9 still holds.
 
 ### Order of checks
@@ -85,6 +85,10 @@ Today the three commands check a version in this order (003 R6):
   4. The version is installed (R3), with the R4 hint where it applies.
 - **R10. Nothing changes on rejection.** A version rejected by any check of R9 leaves the file system as it was, as in 003 R7. This includes `uninstall --force java current`.
 
+### The default-version check in `uninstall`
+
+- **R11. Default guard by identity.** `uninstall` treats a version as the default version when `current` is a link that resolves to the same directory as `candidates/<sdk>/<version>`, whatever the spelling of the link's target. It compares file identity, not paths.
+
 ## Rules
 
 **Before implementing, read and internalise:**
@@ -95,7 +99,6 @@ Today the three commands check a version in this order (003 R6):
 ## Extra Considerations
 
 - **Why `home` rejects `current` too.** `sdk home java current` printed a path that always exists, so a script could use `export JAVA_HOME=$(sdk home java current)`. Such a script now gets an error and an empty result. The path of the default version is always `$SDKMAN_DIR/candidates/<sdk>/current`, so a script that needs it can build it without `sdk home`.
-- **The default-version check in `uninstall`.** With R3, the version typed is the real name of the entry. The check that stops `uninstall` from removing the default version without `--force` then compares like with like. A test must show that `uninstall java 17.0.9-TEM` no longer removes the default version `17.0.9-tem` on macOS and Windows.
 - **Case and `current`.** On macOS and Windows, `CURRENT` opens the `current` link today. Under R2 and R3 it is not installed, and R4 never suggests `current`, so it gets the command's usual hint.
 - **R6 is about the end state.** How `default` keeps the previous default version is left to the implementation, for example by building the new link or copy under another name first and moving it into place, or by restoring the old `current` on failure. What matters is that no failure leaves the SDK with a different or missing default version.
 - **Help snapshots.** No help page changes, so no `.snap` file changes. A `.snap.new` file is a failure.
@@ -111,8 +114,10 @@ The pull request workflow runs on Linux, macOS and Windows. The case tests must 
 - **R4**, for each command: the `did you mean` hint for a version that differs only in case. The usual hint when no version matches apart from case. On Linux only (`#[cfg(target_os = "linux")]`), with `17.0.9-Tem` and `17.0.9-tem` both installed, `17.0.9-TEM` suggests `17.0.9-Tem`.
 - **R5**: a local version still works in all three commands. The existing 003 tests cover this and must stay green.
 - **R6 and R7**: make both the link and the copy fail, once with an existing `current` link, once with a dangling one and once with none. Each time, `default` exits `1` and `current` is as it was. Create `tmp` in the fixture first, and assert it holds no entry afterwards. Also cover a copy that succeeds but cannot be moved into place. Finding a way to make the link and copy fail without root is part of the work.
+- **R7**: start with a stale `tmp/<version>` in the fixture and force the copy fallback. `default` still succeeds, and nothing it created remains in `tmp` or in `candidates/<sdk>/`.
 - **R8**: the existing `default` tests stay green unchanged.
 - **R9**: an invalid SDK with `current` reports the unknown SDK. `a/` still gets the 003 error, not the R1 error.
+- **R11**: on macOS and Windows, with `current` linked to `<SDKMAN_DIR>/candidates/java/17.0.9-TEM` and `17.0.9-tem` installed, `uninstall java 17.0.9-tem` without `--force` gives "is the default version" and removes nothing.
 
 ## Suggested Slice Breakdown
 
@@ -120,7 +125,7 @@ Each slice is one or more Conventional Commits. Each commit holds one test path 
 
 1. **`fix(helpers): reject current as a version`** (R1, R2, R9, R10), with tests for all three commands.
 2. **`fix(helpers): match installed versions by exact spelling`** (R3, R5).
-3. **`fix(uninstall): keep the default guard for a version in another case`** (R3 and Extra Considerations), as a test.
+3. **`fix(uninstall): keep the default guard for a version in another case`** (R11).
 4. **`feat(helpers): suggest the spelling of a version that differs in case`** (R4).
 5. **`fix(default): keep the previous default when the change fails`** (R6, R7, R8).
 
@@ -130,6 +135,6 @@ After all slices are merged:
 
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass, on Linux, macOS and Windows in the pull request workflow.
 - [ ] `sdk home java current`, `sdk default java current` and `sdk uninstall --force java current` each print the R1 error and exit `1`, and `current` is unchanged.
-- [ ] On macOS and Windows, `sdk uninstall java 17.0.9-TEM` with the default version `17.0.9-tem` reports "is not installed" with the `did you mean 17.0.9-tem?` hint, and removes nothing.
+- [ ] On macOS and Windows, `sdk uninstall java 17.0.9-TEM` with the default version `17.0.9-tem` reports "is not installed" with the `did you mean java 17.0.9-tem?` hint, and removes nothing.
 - [ ] A `sdk default` whose link and copy both fail leaves `current` as it was and `tmp` empty.
 - [ ] No `.snap` file changed and no `.snap.new` file remains.
