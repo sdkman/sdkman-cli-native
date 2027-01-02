@@ -159,7 +159,11 @@ fn should_fail_when_tmp_is_a_file() -> Result<(), Box<dyn std::error::Error>> {
         .clone();
 
     let stderr = String::from_utf8(output.stderr)?;
-    assert!(stderr.starts_with("error: cannot create "), "{stderr}");
+    let stage_prefix = format!(
+        "error: cannot create {}/default-",
+        sdkman_cli_native::ui::path(&tmp_path)
+    );
+    assert!(stderr.starts_with(&stage_prefix), "{stderr}");
     assert!(!stderr.contains("hint:"), "{stderr}");
     assert_eq!(fs::read_link(&current_link_path)?, target_before);
     assert!(tmp_path.is_file());
