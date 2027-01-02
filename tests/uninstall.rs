@@ -226,6 +226,28 @@ fn tree(root: &Path) -> Vec<PathBuf> {
     paths
 }
 
+fn assert_removes_nothing(root: &Path, current_link: &Path, version: &str, stderr: &str) {
+    for force in [false, true] {
+        let tree_before = tree(root);
+        let current_before = fs::read_link(current_link).unwrap();
+
+        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
+        command.env("NO_COLOR", "1").arg("scala").arg(version);
+        if force {
+            command.arg("--force");
+        }
+        command
+            .assert()
+            .failure()
+            .stdout("")
+            .stderr(stderr.to_string())
+            .code(1);
+
+        assert_eq!(tree(root), tree_before);
+        assert_eq!(fs::read_link(current_link).unwrap(), current_before);
+    }
+}
+
 #[test]
 #[serial]
 fn should_remove_nothing_for_a_rejected_version() {
@@ -244,27 +266,14 @@ fn should_remove_nothing_for_a_rejected_version() {
     env::set_var("SDKMAN_DIR", &sdkman_dir);
 
     for version in ["../../../project", "..", "../../.."] {
-        for force in [false, true] {
-            let tree_before = tree(holder.path());
-            let current_before = fs::read_link(&current_link).unwrap();
-
-            let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
-            command.env("NO_COLOR", "1").arg("scala").arg(version);
-            if force {
-                command.arg("--force");
-            }
-            command
-                .assert()
-                .failure()
-                .stdout("")
-                .stderr(format!(
-                    "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
-                ))
-                .code(1);
-
-            assert_eq!(tree(holder.path()), tree_before);
-            assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
-        }
+        assert_removes_nothing(
+            holder.path(),
+            &current_link,
+            version,
+            &format!(
+                "error: scala {version} is not a valid version\n  hint: run sdk list scala to see installed versions\n"
+            ),
+        );
     }
 }
 
@@ -285,27 +294,12 @@ fn should_remove_nothing_for_the_version_current() {
     let current_link = sdkman_dir.join("candidates").join("scala").join("current");
     env::set_var("SDKMAN_DIR", &sdkman_dir);
 
-    for force in [false, true] {
-        let tree_before = tree(holder.path());
-        let current_before = fs::read_link(&current_link).unwrap();
-
-        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
-        command.env("NO_COLOR", "1").arg("scala").arg("current");
-        if force {
-            command.arg("--force");
-        }
-        command
-            .assert()
-            .failure()
-            .stdout("")
-            .stderr(
-                "error: scala current is not a valid version\n  hint: run sdk current scala to see the default version\n",
-            )
-            .code(1);
-
-        assert_eq!(tree(holder.path()), tree_before);
-        assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
-    }
+    assert_removes_nothing(
+        holder.path(),
+        &current_link,
+        "current",
+        "error: scala current is not a valid version\n  hint: run sdk current scala to see the default version\n",
+    );
 }
 
 #[test]
@@ -328,27 +322,12 @@ fn should_remove_nothing_for_a_version_in_another_case() {
         .join("current");
     env::set_var("SDKMAN_DIR", sdkman_dir.path());
 
-    for force in [false, true] {
-        let tree_before = tree(sdkman_dir.path());
-        let current_before = fs::read_link(&current_link).unwrap();
-
-        let mut command = support::command(assert_cmd::cargo::cargo_bin!("uninstall"));
-        command.env("NO_COLOR", "1").arg("scala").arg("17.0.9-TEM");
-        if force {
-            command.arg("--force");
-        }
-        command
-            .assert()
-            .failure()
-            .stdout("")
-            .stderr(predicates::str::starts_with(
-                "error: scala 17.0.9-TEM is not installed\n",
-            ))
-            .code(1);
-
-        assert_eq!(tree(sdkman_dir.path()), tree_before);
-        assert_eq!(fs::read_link(&current_link).unwrap(), current_before);
-    }
+    assert_removes_nothing(
+        sdkman_dir.path(),
+        &current_link,
+        "17.0.9-TEM",
+        "error: scala 17.0.9-TEM is not installed\n  hint: did you mean scala 17.0.9-tem?\n",
+    );
 }
 
 fn assert_guards_default(link_target: impl FnOnce(&Path) -> PathBuf) {
