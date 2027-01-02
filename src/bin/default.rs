@@ -66,7 +66,7 @@ fn run(candidate: &str, version: &str) -> Result<(), CliError> {
         hints: vec![],
     })?;
 
-    let replaced = replace_current(&version_path, &current_link_path, &tmp_dir, version);
+    let replaced = replace_current(&version_path, &current_link_path, &stage_dir, version);
     let _ = fs::remove_dir_all(&stage_dir);
     let copied = replaced?;
 
@@ -93,35 +93,36 @@ fn stage_dir_name() -> String {
 fn replace_current(
     version_path: &Path,
     current_link_path: &Path,
-    tmp_dir: &Path,
+    stage_dir: &Path,
     version: &str,
 ) -> Result<bool, CliError> {
-    if fs::symlink_metadata(current_link_path).is_ok() {
-        remove_current_link(current_link_path)?;
-    }
-
-    let copied = symlink_dir(version_path, current_link_path).is_err();
+    let staged_path = stage_dir.join(version);
+    let copied = symlink_dir(version_path, &staged_path).is_err();
     if copied {
-        copy_items(&[version_path], tmp_dir, &CopyOptions::new()).map_err(|error| CliError {
+        copy_items(&[version_path], stage_dir, &CopyOptions::new()).map_err(|error| CliError {
             message: format!(
                 "cannot copy {} to {}: {}",
                 ui::path(version_path),
-                ui::path(tmp_dir),
+                ui::path(stage_dir),
                 copy_reason(&error)
             ),
             hints: vec![],
         })?;
-        let tmp_version_path = tmp_dir.join(version);
-        fs::rename(&tmp_version_path, current_link_path).map_err(|error| CliError {
-            message: format!(
-                "cannot move {} to {}: {}",
-                ui::path(&tmp_version_path),
-                ui::path(current_link_path),
-                os_reason(&error)
-            ),
-            hints: vec![],
-        })?;
     }
+
+    if fs::symlink_metadata(current_link_path).is_ok() {
+        remove_current_link(current_link_path)?;
+    }
+
+    fs::rename(&staged_path, current_link_path).map_err(|error| CliError {
+        message: format!(
+            "cannot move {} to {}: {}",
+            ui::path(&staged_path),
+            ui::path(current_link_path),
+            os_reason(&error)
+        ),
+        hints: vec![],
+    })?;
     Ok(copied)
 }
 
