@@ -600,6 +600,7 @@ fn should_set_a_default_over_a_directory() -> Result<(), Box<dyn std::error::Err
 
 #[cfg(debug_assertions)]
 mod faults {
+    use sdkman_cli_native::ui;
     use serial_test::serial;
     use std::path::{Path, PathBuf};
     use std::{env, fs};
@@ -655,7 +656,11 @@ mod faults {
         sdkman_dir
     }
 
-    fn assert_failed_default_keeps_current(kind: &str, faults: &str, message: &str) {
+    fn assert_failed_default_keeps_current(
+        kind: &str,
+        faults: &str,
+        message: &str,
+    ) -> (String, PathBuf) {
         let sdkman_dir = fault_env(kind);
         let tmp_dir = sdkman_dir.path().join("tmp");
         let scala_dir = sdkman_dir.path().join("candidates").join("scala");
@@ -680,13 +685,41 @@ mod faults {
         assert_eq!(current_state(&current_path), state_before, "{kind}");
         assert_eq!(entry_names(&scala_dir), names_before, "{kind}");
         assert!(entry_names(&tmp_dir).is_empty(), "{kind}");
+        (stderr, sdkman_dir.path().to_path_buf())
+    }
+
+    fn assert_names_stage_dir(stderr: &str, sdkman_dir: &Path, before: &str, after: &str) {
+        let scala_path = ui::path(&sdkman_dir.join("candidates").join("scala")).to_string();
+        let before = before.replace("{scala}", &scala_path);
+        let after = after.replace("{scala}", &scala_path);
+        let stage_prefix = format!("{before}{}/default-", ui::path(&sdkman_dir.join("tmp")));
+        let stage_suffix = format!("{after}\n");
+        let stage_id = stderr
+            .strip_prefix(&stage_prefix)
+            .and_then(|rest| rest.strip_suffix(&stage_suffix))
+            .unwrap_or_else(|| panic!("expected {stage_prefix}<pid>-<nanos>{after}, got {stderr}"));
+        let is_number =
+            |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        assert!(
+            stage_id
+                .split_once('-')
+                .is_some_and(|(pid, nanos)| is_number(pid) && is_number(nanos)),
+            "expected <pid>-<nanos>, got {stage_id} in {stderr}"
+        );
     }
 
     #[test]
     #[serial]
     fn should_keep_current_when_link_and_copy_fail() {
         for kind in ["link", "dangling", "copy", "none"] {
-            assert_failed_default_keeps_current(kind, "link,copy", "error: cannot copy ");
+            let (stderr, sdkman_dir) =
+                assert_failed_default_keeps_current(kind, "link,copy", "error: cannot copy ");
+            assert_names_stage_dir(
+                &stderr,
+                &sdkman_dir,
+                "error: cannot copy {scala}/0.0.2 to ",
+                ": injected fault",
+            );
         }
     }
 
@@ -694,7 +727,14 @@ mod faults {
     #[serial]
     fn should_keep_current_when_the_copy_cannot_be_moved_into_place() {
         for kind in ["link", "dangling", "copy", "none"] {
-            assert_failed_default_keeps_current(kind, "link,place", "error: cannot move ");
+            let (stderr, sdkman_dir) =
+                assert_failed_default_keeps_current(kind, "link,place", "error: cannot move ");
+            assert_names_stage_dir(
+                &stderr,
+                &sdkman_dir,
+                "error: cannot move ",
+                "/0.0.2 to {scala}/current: injected fault",
+            );
         }
     }
 
@@ -702,7 +742,14 @@ mod faults {
     #[serial]
     fn should_keep_current_when_it_cannot_be_moved_aside() {
         for kind in ["link", "dangling", "copy"] {
-            assert_failed_default_keeps_current(kind, "aside", "error: cannot move ");
+            let (stderr, sdkman_dir) =
+                assert_failed_default_keeps_current(kind, "aside", "error: cannot move ");
+            assert_names_stage_dir(
+                &stderr,
+                &sdkman_dir,
+                "error: cannot move {scala}/current to ",
+                "/current: injected fault",
+            );
         }
     }
 
