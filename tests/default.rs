@@ -708,6 +708,55 @@ mod faults {
 
     #[test]
     #[serial]
+    fn should_move_a_link_across_file_systems() {
+        for kind in ["link", "dangling", "none"] {
+            let sdkman_dir = fault_env(kind);
+            let tmp_dir = sdkman_dir.path().join("tmp");
+            let current_path = sdkman_dir
+                .path()
+                .join("candidates")
+                .join("scala")
+                .join("current");
+
+            env::set_var("SDKMAN_DIR", sdkman_dir.path());
+            let output = support::command(assert_cmd::cargo::cargo_bin!("default"))
+                .env("SDKMAN_DEFAULT_FAULT", "device")
+                .arg("scala")
+                .arg("0.0.2")
+                .assert()
+                .success()
+                .code(0)
+                .stdout("")
+                .get_output()
+                .clone();
+
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert_eq!(
+                stderr, "✓ Set scala 0.0.2 as the default version\n",
+                "{kind}"
+            );
+            let link_target = fs::read_link(&current_path).unwrap();
+            assert!(link_target.ends_with("0.0.2"), "{kind}: {link_target:?}");
+            assert!(entry_names(&tmp_dir).is_empty(), "{kind}");
+        }
+    }
+
+    #[test]
+    #[serial]
+    fn should_keep_current_when_a_link_cannot_be_placed_across_file_systems() {
+        for kind in ["link", "dangling", "none"] {
+            assert_failed_default_keeps_current(kind, "device,place", "error: cannot move ");
+        }
+    }
+
+    #[test]
+    #[serial]
+    fn should_keep_a_copied_current_across_file_systems() {
+        assert_failed_default_keeps_current("copy", "device", "error: cannot move ");
+    }
+
+    #[test]
+    #[serial]
     fn should_copy_when_the_link_fails() -> Result<(), Box<dyn std::error::Error>> {
         let sdkman_dir = support::virtual_env(VirtualEnv {
             cli_version: "0.0.1".to_string(),
